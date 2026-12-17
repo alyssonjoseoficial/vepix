@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
@@ -105,6 +106,7 @@ export function TenantManagementPanel({
   plans: PlanOption[];
   isPlatformAdmin: boolean;
 }) {
+  const router = useRouter();
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [savingSection, setSavingSection] = useState<string | null>(null);
   const [paymentDays, setPaymentDays] = useState(30);
@@ -113,7 +115,7 @@ export function TenantManagementPanel({
 
   async function runAction(
     section: string,
-    fn: () => Promise<{ success?: boolean; error?: string } | void>,
+    fn: () => Promise<{ success?: boolean; error?: string; slug?: string } | void>,
     successMsg: string
   ) {
     setSavingSection(section);
@@ -123,7 +125,12 @@ export function TenantManagementPanel({
       if (res && "error" in res && res.error) {
         setFeedback({ type: "error", text: res.error });
       } else {
-        setFeedback({ type: "success", text: successMsg });
+        const finalMsg =
+          res && "slug" in res && res.slug
+            ? `${successMsg} Link ativo: /${res.slug}`
+            : successMsg;
+        setFeedback({ type: "success", text: finalMsg });
+        router.refresh();
       }
     } catch (err: unknown) {
       // Ignora erro interno de redirect do Next.js
@@ -241,7 +248,16 @@ export function TenantManagementPanel({
                 </div>
                 <div>
                   <Label htmlFor="admin-slug">Link da Loja (Slug)</Label>
-                  <Input id="admin-slug" name="slug" defaultValue={tenant.slug} required />
+                  <Input
+                    key={tenant.slug}
+                    id="admin-slug"
+                    name="slug"
+                    defaultValue={tenant.slug}
+                    required
+                  />
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    Aceita letras, números, hífen (-) e underline (_). Ex: luma_studio3d
+                  </p>
                 </div>
               </div>
 

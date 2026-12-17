@@ -14,6 +14,20 @@ export function slugify(text: string): string {
     .replace(/(^-|-$)/g, "");
 }
 
+/**
+ * Sanitiza o slug de uma loja preservando underline (_) e hífen (-),
+ * muito comuns em nomes de marca e perfis do Instagram (ex: luma_studio3d).
+ */
+export function sanitizeStoreSlug(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9_-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^[-_]+|[-_]+$/g, "");
+}
+
 export function formatCurrency(value: number | string) {
   const amount = typeof value === "string" ? parseFloat(value) : value;
   return new Intl.NumberFormat("pt-BR", {

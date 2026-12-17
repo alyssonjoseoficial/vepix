@@ -1,12 +1,12 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requirePlatformAdmin } from "@/lib/admin";
 import { IMPERSONATE_COOKIE_NAME } from "@/lib/tenant";
-import { slugify } from "@/lib/utils";
+import { slugify, sanitizeStoreSlug } from "@/lib/utils";
 import bcrypt from "bcryptjs";
 
 export async function toggleTenantStatus(tenantId: string) {
@@ -26,7 +26,7 @@ export async function toggleTenantStatus(tenantId: string) {
   revalidatePath("/admin/tenants");
   revalidatePath(`/admin/tenants/${tenantId}`);
   revalidatePath(`/${tenant.slug}`);
-  revalidateTag(`store-${tenant.slug}`, "max");
+  updateTag(`store-${tenant.slug}`);
 }
 
 export async function upsertPlan(formData: FormData) {
@@ -251,7 +251,7 @@ export async function extendTenantAccess(tenantId: string, days: number = 30) {
   revalidatePath("/admin/tenants");
   revalidatePath(`/admin/tenants/${tenantId}`);
   revalidatePath(`/${tenant.slug}`);
-  revalidateTag(`store-${tenant.slug}`, "max");
+  updateTag(`store-${tenant.slug}`);
 }
 
 // =========================================================
@@ -269,7 +269,7 @@ export async function updateTenantAsAdmin(tenantId: string, formData: FormData) 
 
   const name = String(formData.get("name") ?? "").trim();
   const rawSlug = String(formData.get("slug") ?? "").trim();
-  const slug = slugify(rawSlug || existing.slug);
+  const slug = sanitizeStoreSlug(rawSlug || existing.slug);
   const description = String(formData.get("description") ?? "").trim();
   const customDomain = String(formData.get("customDomain") ?? "").trim() || null;
   const document = String(formData.get("document") ?? "").trim();
@@ -330,10 +330,10 @@ export async function updateTenantAsAdmin(tenantId: string, formData: FormData) 
   revalidatePath(`/admin/tenants/${tenantId}`);
   revalidatePath(`/${existing.slug}`);
   revalidatePath(`/${slug}`);
-  revalidateTag(`store-${existing.slug}`, "max");
-  revalidateTag(`store-${slug}`, "max");
+  updateTag(`store-${existing.slug}`);
+  updateTag(`store-${slug}`);
 
-  return { success: true };
+  return { success: true, slug };
 }
 
 export async function updateTenantSubscriptionAsAdmin(tenantId: string, formData: FormData) {
@@ -386,7 +386,7 @@ export async function updateTenantSubscriptionAsAdmin(tenantId: string, formData
   revalidatePath(`/admin/tenants/${tenantId}`);
   revalidatePath("/admin/finance");
   revalidatePath(`/${tenant.slug}`);
-  revalidateTag(`store-${tenant.slug}`, "max");
+  updateTag(`store-${tenant.slug}`);
 
   return { success: true };
 }
@@ -473,7 +473,7 @@ export async function registerManualPaymentAsAdmin(tenantId: string, formData: F
   revalidatePath(`/admin/tenants/${tenantId}`);
   revalidatePath("/admin/finance");
   revalidatePath(`/${tenant.slug}`);
-  revalidateTag(`store-${tenant.slug}`, "max");
+  updateTag(`store-${tenant.slug}`);
 
   return { success: true };
 }
@@ -536,7 +536,7 @@ export async function deleteTenantPermanently(tenantId: string, confirmSlug: str
   revalidatePath("/admin/tenants");
   revalidatePath("/admin");
   revalidatePath("/admin/finance");
-  revalidateTag(`store-${tenant.slug}`, "max");
+  updateTag(`store-${tenant.slug}`);
 
   redirect("/admin/tenants");
 }

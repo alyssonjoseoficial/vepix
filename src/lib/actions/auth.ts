@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { signIn } from "@/lib/auth";
-import { slugify } from "@/lib/utils";
+import { sanitizeStoreSlug } from "@/lib/utils";
 import { PLANS } from "@/lib/stripe";
 import { AuthError } from "next-auth";
 
@@ -12,7 +12,7 @@ export async function registerStore(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
   const storeName = String(formData.get("storeName") ?? "").trim();
-  const storeSlug = slugify(String(formData.get("storeSlug") ?? storeName));
+  const storeSlug = sanitizeStoreSlug(String(formData.get("storeSlug") ?? storeName));
   const planId = String(formData.get('planId') ?? '').trim();
   const securityQuestion = String(formData.get('securityQuestion') ?? '').trim();
   const securityAnswer = String(formData.get('securityAnswer') ?? '').trim();
