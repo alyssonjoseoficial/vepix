@@ -25,6 +25,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { formatCurrency } from "@/lib/utils";
 import Image from "next/image";
+import { InstallPwaBanner } from "@/components/pwa/install-pwa-banner";
 
 export const revalidate = 300; // Cache ISR de 5 minutos para os planos da landing page
 
@@ -88,6 +89,9 @@ export default async function HomePage() {
           </div>
         </div>
       </header>
+
+      {/* BANNER PWA NA LANDING PAGE */}
+      <InstallPwaBanner variant="landing" />
 
       {/* HERO SECTION */}
       <section className="relative mx-auto max-w-7xl px-6 pb-20 pt-12 md:pt-20">

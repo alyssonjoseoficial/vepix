@@ -1,8 +1,11 @@
 "use server";
 
 import { revalidatePath, revalidateTag } from "next/cache";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requirePlatformAdmin } from "@/lib/admin";
+import { IMPERSONATE_COOKIE_NAME } from "@/lib/tenant";
 import { slugify } from "@/lib/utils";
 import bcrypt from "bcryptjs";
 
@@ -119,7 +122,7 @@ export async function createTenantManually(formData: FormData) {
 
   const storeSlug = slugify(storeName);
 
-  const reservedWords = ["login", "register", "admin", "admin-login", "dashboard", "api", "loja", "pricing", "_next", "static", "public"];
+  const reservedWords = ["login", "register", "admin", "admin-login", "dashboard", "api", "loja", "pricing", "app", "manifest.webmanifest", "_next", "static", "public"];
   if (reservedWords.includes(storeSlug)) {
     return { error: "Este endereço da loja é reservado pelo sistema. Escolha outro." };
   }
@@ -249,4 +252,369 @@ export async function extendTenantAccess(tenantId: string, days: number = 30) {
   revalidatePath(`/admin/tenants/${tenantId}`);
   revalidatePath(`/${tenant.slug}`);
   revalidateTag(`store-${tenant.slug}`, "max");
+}
+
+// =========================================================
+// GESTÃO AVANÇADA DE TENANTS PELO SUPERADMIN (LIBERDADE TOTAL)
+// =========================================================
+
+export async function updateTenantAsAdmin(tenantId: string, formData: FormData) {
+  await requirePlatformAdmin();
+
+  const existing = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { id: true, slug: true },
+  });
+  if (!existing) return { error: "Loja não encontrada." };
+
+  const name = String(formData.get("name") ?? "").trim();
+  const rawSlug = String(formData.get("slug") ?? "").trim();
+  const slug = slugify(rawSlug || existing.slug);
+  const description = String(formData.get("description") ?? "").trim();
+  const customDomain = String(formData.get("customDomain") ?? "").trim() || null;
+  const document = String(formData.get("document") ?? "").trim();
+  const address = String(formData.get("address") ?? "").trim();
+  const contactEmail = String(formData.get("contactEmail") ?? "").trim();
+  const contactPhone = String(formData.get("contactPhone") ?? "").trim();
+  const whatsappNumber = String(formData.get("whatsappNumber") ?? "").trim() || null;
+  const customOrderWhatsapp = String(formData.get("customOrderWhatsapp") ?? "").trim() || null;
+
+  if (!name || !slug) {
+    return { error: "Nome e link (slug) são obrigatórios." };
+  }
+
+  const reservedWords = [
+    "login", "register", "admin", "admin-login", "dashboard", "api",
+    "loja", "pricing", "app", "manifest.webmanifest", "_next", "static", "public",
+  ];
+  if (reservedWords.includes(slug)) {
+    return { error: "Este link (slug) é reservado pelo sistema." };
+  }
+
+  if (slug !== existing.slug) {
+    const conflict = await prisma.tenant.findUnique({ where: { slug }, select: { id: true } });
+    if (conflict) return { error: "Já existe outra loja utilizando este link (slug)." };
+  }
+
+  await prisma.tenant.update({
+    where: { id: tenantId },
+    data: {
+      name,
+      slug,
+      description,
+      customDomain,
+      settings: {
+        upsert: {
+          create: {
+            document,
+            address,
+            contactEmail,
+            contactPhone,
+            whatsappNumber,
+            customOrderWhatsapp,
+          },
+          update: {
+            document,
+            address,
+            contactEmail,
+            contactPhone,
+            whatsappNumber,
+            customOrderWhatsapp,
+          },
+        },
+      },
+    },
+  });
+
+  revalidatePath("/admin/tenants");
+  revalidatePath(`/admin/tenants/${tenantId}`);
+  revalidatePath(`/${existing.slug}`);
+  revalidatePath(`/${slug}`);
+  revalidateTag(`store-${existing.slug}`, "max");
+  revalidateTag(`store-${slug}`, "max");
+
+  return { success: true };
+}
+
+export async function updateTenantSubscriptionAsAdmin(tenantId: string, formData: FormData) {
+  await requirePlatformAdmin();
+
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { id: true, slug: true, subscription: { select: { id: true } } },
+  });
+  if (!tenant) return { error: "Loja não encontrada." };
+
+  const planId = String(formData.get("planId") ?? "").trim();
+  const status = String(formData.get("status") ?? "ACTIVE") as
+    | "TRIALING"
+    | "ACTIVE"
+    | "PAST_DUE"
+    | "CANCELED"
+    | "INCOMPLETE";
+  const currentPeriodEndRaw = String(formData.get("currentPeriodEnd") ?? "").trim();
+  const trialEndsAtRaw = String(formData.get("trialEndsAt") ?? "").trim();
+
+  if (!planId) return { error: "Selecione um plano." };
+
+  const currentPeriodEnd = currentPeriodEndRaw ? new Date(`${currentPeriodEndRaw}T23:59:59`) : null;
+  const trialEndsAt = trialEndsAtRaw ? new Date(`${trialEndsAtRaw}T23:59:59`) : null;
+
+  if (tenant.subscription) {
+    await prisma.subscription.update({
+      where: { id: tenant.subscription.id },
+      data: {
+        planId,
+        status,
+        currentPeriodEnd,
+        ...(trialEndsAt ? { trialEndsAt } : {}),
+      },
+    });
+  } else {
+    await prisma.subscription.create({
+      data: {
+        tenantId: tenant.id,
+        planId,
+        status,
+        currentPeriodEnd,
+        trialEndsAt,
+      },
+    });
+  }
+
+  revalidatePath("/admin/tenants");
+  revalidatePath(`/admin/tenants/${tenantId}`);
+  revalidatePath("/admin/finance");
+  revalidatePath(`/${tenant.slug}`);
+  revalidateTag(`store-${tenant.slug}`, "max");
+
+  return { success: true };
+}
+
+export async function registerManualPaymentAsAdmin(tenantId: string, formData: FormData) {
+  await requirePlatformAdmin();
+
+  const days = Math.max(1, parseInt(String(formData.get("days") ?? "30"), 10) || 30);
+  const createInvoice = formData.get("createInvoice") === "on";
+  const amountRaw = String(formData.get("amount") ?? "").trim();
+
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: {
+      id: true,
+      slug: true,
+      active: true,
+      subscription: {
+        select: {
+          id: true,
+          currentPeriodEnd: true,
+          plan: { select: { priceMonthly: true } },
+        },
+      },
+    },
+  });
+
+  if (!tenant) return { error: "Loja não encontrada." };
+
+  const now = new Date();
+  let newEndDate = new Date(now);
+  if (tenant.subscription?.currentPeriodEnd && tenant.subscription.currentPeriodEnd > now) {
+    newEndDate = new Date(tenant.subscription.currentPeriodEnd);
+  }
+  newEndDate.setDate(newEndDate.getDate() + days);
+
+  let subscriptionId = tenant.subscription?.id;
+  let defaultPriceReais = (tenant.subscription?.plan?.priceMonthly ?? 0) / 100;
+
+  if (subscriptionId) {
+    await prisma.subscription.update({
+      where: { id: subscriptionId },
+      data: {
+        status: "ACTIVE",
+        currentPeriodEnd: newEndDate,
+      },
+    });
+  } else {
+    const starterPlan = await prisma.plan.findFirst({ orderBy: { priceMonthly: "asc" } });
+    if (!starterPlan) return { error: "Nenhum plano cadastrado na plataforma." };
+    const createdSub = await prisma.subscription.create({
+      data: {
+        tenantId: tenant.id,
+        planId: starterPlan.id,
+        status: "ACTIVE",
+        currentPeriodEnd: newEndDate,
+      },
+    });
+    subscriptionId = createdSub.id;
+    defaultPriceReais = starterPlan.priceMonthly / 100;
+  }
+
+  if (!tenant.active) {
+    await prisma.tenant.update({ where: { id: tenantId }, data: { active: true } });
+  }
+
+  if (createInvoice && subscriptionId) {
+    const parsedAmount = amountRaw ? parseFloat(amountRaw.replace(",", ".")) : defaultPriceReais;
+    const invoiceAmount = Number.isFinite(parsedAmount) && parsedAmount > 0 ? parsedAmount : defaultPriceReais;
+
+    await prisma.invoice.create({
+      data: {
+        tenantId: tenant.id,
+        subscriptionId,
+        amount: invoiceAmount,
+        status: "PAID",
+        dueDate: now,
+        paidAt: now,
+      },
+    });
+  }
+
+  revalidatePath("/admin/tenants");
+  revalidatePath(`/admin/tenants/${tenantId}`);
+  revalidatePath("/admin/finance");
+  revalidatePath(`/${tenant.slug}`);
+  revalidateTag(`store-${tenant.slug}`, "max");
+
+  return { success: true };
+}
+
+export async function updateTenantOwnerAsAdmin(tenantId: string, formData: FormData) {
+  await requirePlatformAdmin();
+
+  const ownerId = String(formData.get("ownerId") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const newPassword = String(formData.get("newPassword") ?? "").trim();
+
+  if (!ownerId || !name || !email) {
+    return { error: "Nome e e-mail do responsável são obrigatórios." };
+  }
+
+  if (newPassword && newPassword.length < 6) {
+    return { error: "A nova senha deve ter no mínimo 6 caracteres." };
+  }
+
+  const emailOwner = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  if (emailOwner && emailOwner.id !== ownerId) {
+    return { error: "Este e-mail já pertence a outro usuário." };
+  }
+
+  const passwordHash = newPassword ? await bcrypt.hash(newPassword, 12) : undefined;
+
+  await prisma.user.update({
+    where: { id: ownerId },
+    data: {
+      name,
+      email,
+      ...(passwordHash ? { passwordHash } : {}),
+    },
+  });
+
+  revalidatePath("/admin/tenants");
+  revalidatePath(`/admin/tenants/${tenantId}`);
+  return { success: true };
+}
+
+export async function deleteTenantPermanently(tenantId: string, confirmSlug: string) {
+  const session = await requirePlatformAdmin();
+  if (session.user.role !== "PLATFORM_ADMIN") {
+    return { error: "Apenas Administradores Gerais podem excluir lojas permanentemente." };
+  }
+
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { id: true, slug: true },
+  });
+  if (!tenant) return { error: "Loja não encontrada." };
+
+  if (confirmSlug.trim() !== tenant.slug) {
+    return { error: `Digite exatamente "${tenant.slug}" para confirmar a exclusão.` };
+  }
+
+  await prisma.tenant.delete({ where: { id: tenantId } });
+
+  revalidatePath("/admin/tenants");
+  revalidatePath("/admin");
+  revalidatePath("/admin/finance");
+  revalidateTag(`store-${tenant.slug}`, "max");
+
+  redirect("/admin/tenants");
+}
+
+export async function startImpersonatingTenant(tenantId: string) {
+  await requirePlatformAdmin();
+
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { id: true },
+  });
+  if (!tenant) return { error: "Loja não encontrada." };
+
+  const cookieStore = await cookies();
+  cookieStore.set(IMPERSONATE_COOKIE_NAME, tenant.id, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 2, // 2 horas
+  });
+
+  redirect("/dashboard");
+}
+
+export async function stopImpersonatingTenant() {
+  const cookieStore = await cookies();
+  const tenantId = cookieStore.get(IMPERSONATE_COOKIE_NAME)?.value;
+  cookieStore.delete(IMPERSONATE_COOKIE_NAME);
+
+  if (tenantId) {
+    redirect(`/admin/tenants/${tenantId}`);
+  }
+  redirect("/admin/tenants");
+}
+
+export async function updateSuperAdminUser(userId: string, formData: FormData) {
+  const session = await requirePlatformAdmin();
+  if (session.user.role !== "PLATFORM_ADMIN") {
+    return { error: "Apenas Administradores Gerais podem editar a equipe." };
+  }
+
+  const name = String(formData.get("name") ?? "").trim();
+  const role = String(formData.get("role") ?? "PLATFORM_OPERATOR") as
+    | "PLATFORM_ADMIN"
+    | "PLATFORM_OPERATOR";
+  const newPassword = String(formData.get("newPassword") ?? "").trim();
+
+  if (!name) return { error: "Nome é obrigatório." };
+  if (newPassword && newPassword.length < 6) {
+    return { error: "A nova senha deve ter no mínimo 6 caracteres." };
+  }
+
+  const passwordHash = newPassword ? await bcrypt.hash(newPassword, 10) : undefined;
+
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      name,
+      role,
+      ...(passwordHash ? { passwordHash } : {}),
+    },
+  });
+
+  revalidatePath("/admin/users");
+  return { success: true };
+}
+
+export async function deleteSuperAdminUser(userId: string) {
+  const session = await requirePlatformAdmin();
+  if (session.user.role !== "PLATFORM_ADMIN") {
+    return { error: "Apenas Administradores Gerais podem remover membros da equipe." };
+  }
+  if (session.user.id === userId) {
+    return { error: "Você não pode remover sua própria conta." };
+  }
+
+  await prisma.user.delete({ where: { id: userId } });
+  revalidatePath("/admin/users");
+  return { success: true };
 }

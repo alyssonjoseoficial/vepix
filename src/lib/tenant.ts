@@ -1,8 +1,11 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
+import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
+
+export const IMPERSONATE_COOKIE_NAME = "vepix_impersonate_tenant";
 
 const BASE64_SENTINEL = "__BASE64__";
 
@@ -138,6 +141,14 @@ export const getStorefrontTenantMeta = cache(async (slug: string) => {
                 planId: true,
               },
             },
+            settings: {
+              select: {
+                whatsappNumber: true,
+                customOrderWhatsapp: true,
+                contactPhone: true,
+                address: true,
+              },
+            },
           },
         }),
         fetchMediaFlagsBySlug(storeSlug),
@@ -152,6 +163,14 @@ export const getStorefrontTenantMeta = cache(async (slug: string) => {
         logoUrl: media.logoUrl,
         banner1ImageUrl: media.banner1ImageUrl,
         banner2ImageUrl: media.banner2ImageUrl,
+        whatsappNumber:
+          tenant.settings?.whatsappNumber || tenant.settings?.contactPhone || null,
+        customOrderWhatsapp:
+          tenant.settings?.customOrderWhatsapp ||
+          tenant.settings?.whatsappNumber ||
+          tenant.settings?.contactPhone ||
+          null,
+        address: tenant.settings?.address || null,
       };
     },
     [`storefront-meta-${slug}`],
@@ -192,13 +211,37 @@ export const getTenantBySlug = cache(async (slug: string) => {
   };
 });
 
+export const getImpersonatedTenantId = cache(async (): Promise<string | null> => {
+  const session = await auth();
+  if (
+    !session?.user ||
+    (session.user.role !== "PLATFORM_ADMIN" && session.user.role !== "PLATFORM_OPERATOR")
+  ) {
+    return null;
+  }
+  const cookieStore = await cookies();
+  return cookieStore.get(IMPERSONATE_COOKIE_NAME)?.value || null;
+});
+
 export const getCurrentTenant = cache(async () => {
   const session = await auth();
-  if (!session?.user?.tenantId) return null;
+  if (!session?.user) return null;
+
+  const isPlatformStaff =
+    session.user.role === "PLATFORM_ADMIN" ||
+    session.user.role === "PLATFORM_OPERATOR";
+
+  let targetTenantId = session.user.tenantId;
+  if (isPlatformStaff) {
+    const cookieStore = await cookies();
+    targetTenantId = cookieStore.get(IMPERSONATE_COOKIE_NAME)?.value || null;
+  }
+
+  if (!targetTenantId) return null;
 
   const [tenant, rawMedia] = await Promise.all([
     prisma.tenant.findUnique({
-      where: { id: session.user.tenantId },
+      where: { id: targetTenantId },
       select: {
         id: true,
         name: true,
@@ -213,7 +256,7 @@ export const getCurrentTenant = cache(async () => {
         subscription: { include: { plan: true } },
       },
     }),
-    fetchMediaFlagsByTenantId(session.user.tenantId),
+    fetchMediaFlagsByTenantId(targetTenantId),
   ]);
 
   if (!tenant) return null;
@@ -235,11 +278,16 @@ export const requireTenantAccess = cache(async () => {
     redirect("/login");
   }
 
-  if (session.user.role === "PLATFORM_ADMIN" || session.user.role === "PLATFORM_OPERATOR") {
-    redirect("/admin");
-  }
+  const isPlatformStaff =
+    session.user.role === "PLATFORM_ADMIN" ||
+    session.user.role === "PLATFORM_OPERATOR";
 
-  if (!session?.user?.tenantId) {
+  if (isPlatformStaff) {
+    const impersonatedId = await getImpersonatedTenantId();
+    if (!impersonatedId) {
+      redirect("/admin");
+    }
+  } else if (!session?.user?.tenantId) {
     throw new Error("UNAUTHORIZED");
   }
 

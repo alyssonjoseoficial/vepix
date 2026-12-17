@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { UploadDropzone } from "@/utils/uploadthing";
-import { Trash } from "lucide-react";
-import Image from "next/image";
+import { Trash, Sparkles } from "lucide-react";
+import { convertFilesToWebp } from "@/lib/image-optimizer";
 
 interface MultiImageInputProps {
   name: string;
@@ -18,7 +18,7 @@ export function MultiImageInput({ name, defaultValues = [] }: MultiImageInputPro
       {urls.map((url, i) => (
         <input key={`${name}-${i}`} type="hidden" name={name} value={url} />
       ))}
-      
+
       {urls.length > 0 && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {urls.map((url, index) => (
@@ -37,7 +37,7 @@ export function MultiImageInput({ name, defaultValues = [] }: MultiImageInputPro
                   Capa
                 </div>
               )}
-              {/* Utilizando tag img para contornar bloqueios do Next.js Image com domínios desconhecidos em preview */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={url} alt={`Preview ${index}`} className="object-cover w-full h-full" />
             </div>
           ))}
@@ -48,16 +48,23 @@ export function MultiImageInput({ name, defaultValues = [] }: MultiImageInputPro
         <div className="rounded-xl border border-slate-200 bg-white">
           <UploadDropzone
             endpoint="imageUploader"
+            onBeforeUploadBegin={(files) =>
+              convertFilesToWebp(files, { maxDimension: 1200, quality: 0.84 })
+            }
             onClientUploadComplete={(res) => {
-              const newUrls = res.map((r) => r.url);
+              const newUrls = res.map((r) => r.ufsUrl || r.url);
               setUrls((prev) => [...prev, ...newUrls].slice(0, 4));
             }}
             onUploadError={(error: Error) => {
               alert(`Erro no upload: ${error.message}`);
             }}
             config={{ mode: "auto" }}
-            className="ut-label:text-blue-600 ut-button:bg-blue-600 ut-button:ut-readying:bg-blue-600/50 p-8"
+            className="ut-label:text-blue-600 ut-button:bg-blue-600 ut-button:ut-readying:bg-blue-600/50 p-6"
           />
+          <p className="flex items-center justify-center gap-1.5 pb-3 text-[11px] font-medium text-emerald-700">
+            <Sparkles className="h-3.5 w-3.5" />
+            Otimização automática para .webp leve (alta qualidade e carregamento rápido)
+          </p>
         </div>
       )}
     </div>

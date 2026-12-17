@@ -16,8 +16,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   const logoUrl = tenant.logoUrl;
 
   if (logoUrl.startsWith("data:image")) {
-    // Extract base64 and content type
-    const matches = logoUrl.match(/^data:(image\/[a-zA-Z+]+);base64,(.+)$/);
+    // Extract base64 and content type (suporta webp, png, jpeg, svg+xml, etc.)
+    const matches = logoUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
     if (!matches || matches.length !== 3) {
       return NextResponse.json({ error: "Invalid image format" }, { status: 500 });
     }

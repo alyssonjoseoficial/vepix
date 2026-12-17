@@ -83,27 +83,27 @@ export default async function ProductsPage({
             products.map((product) => (
               <div
                 key={product.id}
-                className="flex items-center justify-between rounded-xl border border-slate-100 p-4"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-slate-100 p-4"
               >
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                   {Array.isArray(product.imageUrls) && product.imageUrls.length > 0 ? (
-                    <div className="relative h-12 w-12 rounded-md overflow-hidden bg-slate-100">
+                    <div className="relative h-12 w-12 shrink-0 rounded-md overflow-hidden bg-slate-100">
                       <Image src={String(product.imageUrls[0])} alt={product.name} fill sizes="48px" className="object-cover" />
                     </div>
                   ) : (
-                    <div className="flex h-12 w-12 items-center justify-center rounded-md bg-slate-100 text-slate-400">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-400">
                       <span className="text-xs">Sem img</span>
                     </div>
                   )}
-                  <div>
-                    <p className="font-semibold text-slate-900">{product.name}</p>
-                    <p className="text-sm text-slate-500">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-slate-900 truncate">{product.name}</p>
+                    <p className="text-xs sm:text-sm text-slate-500">
                       {formatCurrency(Number(product.price))} · Estoque: {product.stock}
                       {product.category ? ` · ${product.category.name}` : ""}
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <Link href={`/dashboard/products?edit=${product.id}`}>
                     <Button type="button" variant="secondary" size="sm">
                       Editar

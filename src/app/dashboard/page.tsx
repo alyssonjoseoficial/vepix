@@ -2,7 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { requireTenantAccess } from "@/lib/tenant";
 import { Card, CardTitle } from "@/components/ui/card";
 import { formatCurrency, formatOrderStatus } from "@/lib/utils";
-import { Package, ShoppingBag, Users, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { Package, ShoppingBag, Users, Sparkles, QrCode, ClipboardList } from "lucide-react";
 import { AnalyticsChart } from "@/components/dashboard/analytics-chart";
 
 export default async function DashboardPage() {
@@ -83,31 +84,51 @@ export default async function DashboardPage() {
   ];
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold text-slate-900">Visão geral</h1>
-        <p className="mt-2 text-slate-500">
-          Bem-vindo de volta. Sua loja está no ar em{" "}
-          <strong>/{tenant.slug}</strong>
-        </p>
+    <div className="space-y-6 sm:space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">Visão geral</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Bem-vindo de volta. Sua loja está no ar em{" "}
+            <a href={`/${tenant.slug}`} target="_blank" rel="noreferrer" className="font-bold text-blue-600 hover:underline">
+              /{tenant.slug}
+            </a>
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/dashboard/qrcode"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm hover:bg-slate-50 transition"
+          >
+            <QrCode className="h-4 w-4 text-blue-600" />
+            QR Code da Loja
+          </Link>
+          <Link
+            href="/dashboard/custom-orders"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800 shadow-sm hover:bg-amber-100 transition"
+          >
+            <ClipboardList className="h-4 w-4 text-amber-600" />
+            Encomendas
+          </Link>
+        </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {stats.map((stat) => (
           <Card key={stat.label}>
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-500">{stat.label}</p>
-                <p className="mt-2 text-2xl font-bold text-slate-900">{stat.value}</p>
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm text-slate-500">{stat.label}</p>
+                <p className="mt-1.5 text-xl sm:text-2xl font-bold text-slate-900 truncate">{stat.value}</p>
               </div>
-              <stat.icon className="h-8 w-8 text-blue-600" />
+              <stat.icon className="h-7 w-7 sm:h-8 sm:w-8 text-blue-600 shrink-0" />
             </div>
           </Card>
         ))}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-        <Card className="col-span-4">
+      <div className="grid gap-4 lg:grid-cols-7">
+        <Card className="lg:col-span-4">
           <CardTitle>Receita Diária (Últimos 14 dias)</CardTitle>
           <div className="mt-4">
             <AnalyticsChart 
@@ -116,7 +137,7 @@ export default async function DashboardPage() {
           </div>
         </Card>
         
-        <Card className="col-span-3">
+        <Card className="lg:col-span-3">
         <CardTitle>Pedidos recentes</CardTitle>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm">

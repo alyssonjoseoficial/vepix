@@ -14,6 +14,8 @@ import {
   LogOut,
   TicketPercent,
   LifeBuoy,
+  QrCode,
+  ClipboardList,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { signOut } from "next-auth/react";
@@ -24,6 +26,8 @@ const links = [
   { href: "/dashboard/categories", label: "Categorias", icon: Tags },
   { href: "/dashboard/coupons", label: "Cupons", icon: TicketPercent },
   { href: "/dashboard/orders", label: "Pedidos", icon: ShoppingBag },
+  { href: "/dashboard/custom-orders", label: "Encomendas", icon: ClipboardList },
+  { href: "/dashboard/qrcode", label: "QR Code", icon: QrCode },
   { href: "/dashboard/support", label: "Suporte", icon: LifeBuoy },
   { href: "/dashboard/settings", label: "Configurações", icon: Settings },
   { href: "/dashboard/billing", label: "Assinatura", icon: CreditCard },

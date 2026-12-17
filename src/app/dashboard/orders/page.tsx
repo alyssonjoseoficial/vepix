@@ -41,7 +41,40 @@ export default async function OrdersPage({
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold text-slate-900">Pedidos ({totalOrders})</h1>
       </div>
-      <Card>
+      {/* Mobile Cards */}
+      <div className="grid gap-3 md:hidden">
+        {orders.length === 0 ? (
+          <Card className="p-8 text-center text-sm text-slate-400">Nenhum pedido encontrado.</Card>
+        ) : (
+          orders.map((order) => (
+            <Link key={order.id} href={`/dashboard/orders/${order.id}`}>
+              <Card className="p-4 space-y-2 hover:border-blue-300 transition">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs font-bold text-blue-600">
+                    #{order.id.slice(-8)}
+                  </span>
+                  <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">
+                    {formatOrderStatus(order.status)}
+                  </span>
+                </div>
+                <p className="font-semibold text-slate-900">{order.customerName}</p>
+                <p className="text-xs text-slate-500">{order.customerEmail}</p>
+                <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-sm">
+                  <span className="text-xs text-slate-500">
+                    {order._count.items} item(ns) · {order.paymentMethod ?? "—"}
+                  </span>
+                  <span className="font-bold text-slate-900">
+                    {formatCurrency(Number(order.total))}
+                  </span>
+                </div>
+              </Card>
+            </Link>
+          ))
+        )}
+      </div>
+
+      {/* Desktop Table */}
+      <Card className="hidden md:block">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>

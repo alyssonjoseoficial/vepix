@@ -17,6 +17,8 @@ export default async function SettingsPage() {
       mpPublicKey: true,
       contactEmail: true,
       contactPhone: true,
+      whatsappNumber: true,
+      customOrderWhatsapp: true,
       document: true,
       address: true,
       freeShippingMinAmount: true,
@@ -52,7 +54,9 @@ export default async function SettingsPage() {
               )}
               <Input id="logo" name="logo" type="file" accept="image/*" className="max-w-xs" />
             </div>
-            <p className="mt-1 text-xs text-slate-500">Envie uma imagem quadrada (JPG, PNG) para melhor resultado.</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Envie qualquer imagem (JPG, PNG, WebP). O sistema converte e otimiza automaticamente para <strong>.webp</strong> leve sem perder qualidade.
+            </p>
           </div>
           <div>
             <Label htmlFor="name">Nome da loja</Label>
@@ -115,13 +119,48 @@ export default async function SettingsPage() {
             </div>
           </div>
 
+          <div className="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+            <div>
+              <h3 className="font-semibold text-emerald-900">WhatsApp da Loja (Atendimento & Encomendas)</h3>
+              <p className="text-xs text-emerald-700/80 mt-0.5">
+                Número usado na vitrine para seus clientes falarem com a loja (não precisa ser o telefone pessoal do proprietário).
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="whatsappNumber">WhatsApp Principal da Loja</Label>
+                <Input
+                  id="whatsappNumber"
+                  name="whatsappNumber"
+                  defaultValue={settings?.whatsappNumber ?? ""}
+                  placeholder="Ex: (79) 99999-9999"
+                />
+                <p className="mt-1 text-xs text-slate-500">
+                  Exibido no botão flutuante da vitrine e no contato da loja.
+                </p>
+              </div>
+              <div>
+                <Label htmlFor="customOrderWhatsapp">WhatsApp para Encomendas (Opcional)</Label>
+                <Input
+                  id="customOrderWhatsapp"
+                  name="customOrderWhatsapp"
+                  defaultValue={settings?.customOrderWhatsapp ?? ""}
+                  placeholder="Opcional — se vazio, usa o principal"
+                />
+                <p className="mt-1 text-xs text-slate-500">
+                  Use se quiser receber pedidos sob encomenda em um número separado.
+                </p>
+              </div>
+            </div>
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="contactEmail">E-mail de contato</Label>
               <Input id="contactEmail" name="contactEmail" type="email" defaultValue={settings?.contactEmail ?? ""} />
             </div>
             <div>
-              <Label htmlFor="contactPhone">Telefone</Label>
+              <Label htmlFor="contactPhone">Telefone da Loja / Responsável</Label>
               <Input id="contactPhone" name="contactPhone" defaultValue={settings?.contactPhone ?? ""} />
             </div>
           </div>

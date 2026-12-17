@@ -5,21 +5,22 @@ import { prisma } from "@/lib/prisma";
 import { requireTenantAccess } from "@/lib/tenant";
 import { slugify } from "@/lib/utils";
 import { generateProductDescription } from "@/lib/ai";
-import { writeFile, mkdir } from "fs/promises";
-import { join } from "path";
+import { convertBufferToWebpDataUri } from "@/lib/image-server";
 
 export async function createCategory(formData: FormData): Promise<void> {
   const { tenant } = await requireTenantAccess();
   const name = String(formData.get("name") ?? "").trim();
+  const isCustomOrder = formData.get("isCustomOrder") === "on";
   if (!name) return;
 
   const slug = slugify(name);
   await prisma.category.create({
-    data: { tenantId: tenant.id, name, slug },
+    data: { tenantId: tenant.id, name, slug, isCustomOrder },
   });
 
   revalidatePath("/dashboard/categories");
   revalidatePath(`/${tenant.slug}`);
+  revalidatePath(`/${tenant.slug}/encomendas`);
   revalidateTag(`store-${tenant.slug}`, "max");
 }
 
@@ -28,22 +29,25 @@ export async function deleteCategory(id: string): Promise<void> {
   await prisma.category.deleteMany({ where: { id, tenantId: tenant.id } });
   revalidatePath("/dashboard/categories");
   revalidatePath(`/${tenant.slug}`);
+  revalidatePath(`/${tenant.slug}/encomendas`);
   revalidateTag(`store-${tenant.slug}`, "max");
 }
 
 export async function updateCategory(id: string, formData: FormData): Promise<void> {
   const { tenant } = await requireTenantAccess();
   const name = String(formData.get("name") ?? "").trim();
+  const isCustomOrder = formData.get("isCustomOrder") === "on";
   if (!name) return;
 
   const slug = slugify(name);
   await prisma.category.updateMany({
     where: { id, tenantId: tenant.id },
-    data: { name, slug },
+    data: { name, slug, isCustomOrder },
   });
 
   revalidatePath("/dashboard/categories");
   revalidatePath(`/${tenant.slug}`);
+  revalidatePath(`/${tenant.slug}/encomendas`);
   revalidateTag(`store-${tenant.slug}`, "max");
 }
 
@@ -158,21 +162,33 @@ export async function updateStoreSettings(formData: FormData): Promise<void> {
   if (logoFile && logoFile.size > 0) {
     const bytes = await logoFile.arrayBuffer();
     const buffer = Buffer.from(bytes);
-    newLogoUrl = `data:${logoFile.type};base64,${buffer.toString("base64")}`;
+    newLogoUrl = await convertBufferToWebpDataUri(buffer, logoFile.type, {
+      maxWidth: 512,
+      maxHeight: 512,
+      quality: 85,
+    });
   }
 
   const banner1File = formData.get("banner1Image") as File | null;
   let newBanner1ImageUrl: string | undefined;
   if (banner1File && banner1File.size > 0) {
     const bytes = await banner1File.arrayBuffer();
-    newBanner1ImageUrl = `data:${banner1File.type};base64,${Buffer.from(bytes).toString("base64")}`;
+    newBanner1ImageUrl = await convertBufferToWebpDataUri(
+      Buffer.from(bytes),
+      banner1File.type,
+      { maxWidth: 1280, maxHeight: 720, quality: 82 }
+    );
   }
 
   const banner2File = formData.get("banner2Image") as File | null;
   let newBanner2ImageUrl: string | undefined;
   if (banner2File && banner2File.size > 0) {
     const bytes = await banner2File.arrayBuffer();
-    newBanner2ImageUrl = `data:${banner2File.type};base64,${Buffer.from(bytes).toString("base64")}`;
+    newBanner2ImageUrl = await convertBufferToWebpDataUri(
+      Buffer.from(bytes),
+      banner2File.type,
+      { maxWidth: 1280, maxHeight: 720, quality: 82 }
+    );
   }
 
   const settingsBaseData = {
@@ -181,6 +197,8 @@ export async function updateStoreSettings(formData: FormData): Promise<void> {
     mpPublicKey: String(formData.get("mpPublicKey") ?? ""),
     contactEmail: String(formData.get("contactEmail") ?? ""),
     contactPhone: String(formData.get("contactPhone") ?? ""),
+    whatsappNumber: String(formData.get("whatsappNumber") ?? "").trim() || null,
+    customOrderWhatsapp: String(formData.get("customOrderWhatsapp") ?? "").trim() || null,
     document: String(formData.get("document") ?? ""),
     address: String(formData.get("address") ?? ""),
     freeShippingMinAmount: formData.get("freeShippingMinAmount")

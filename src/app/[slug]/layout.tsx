@@ -1,7 +1,10 @@
+import { Suspense } from "react";
 import { calculateBillingInfo } from "@/lib/billing";
 import { getStorefrontTenantMeta } from "@/lib/tenant";
 import { notFound } from "next/navigation";
 import { StoreBlocked } from "@/components/store/store-blocked";
+import { FloatingStoreWhatsapp } from "@/components/store/floating-store-whatsapp";
+import { StoreVisitTracker } from "@/components/pwa/store-visit-tracker";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -11,7 +14,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: tenant.name,
     description: tenant.description || `Bem-vindo à ${tenant.name}`,
-    manifest: `/api/public/${slug}/manifest`,
+    manifest: `/manifest.webmanifest`,
     appleWebApp: {
       capable: true,
       title: tenant.name,
@@ -59,5 +62,21 @@ export default async function StoreLayout({
     return <StoreBlocked storeName={tenant.name} reason="BILLING" />;
   }
 
-  return <>{children}</>;
+  return (
+    <>
+      <Suspense fallback={null}>
+        <StoreVisitTracker
+          slug={tenant.slug}
+          name={tenant.name}
+          logoUrl={tenant.logoUrl}
+          primaryColor={tenant.primaryColor}
+        />
+      </Suspense>
+      {children}
+      <FloatingStoreWhatsapp
+        storeName={tenant.name}
+        whatsappNumber={tenant.whatsappNumber}
+      />
+    </>
+  );
 }
