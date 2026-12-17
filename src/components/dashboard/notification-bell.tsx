@@ -1,15 +1,15 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Bell, Check, Trash2 } from "lucide-react";
-import { getNotifications, markNotificationAsRead, markAllAsRead } from "@/lib/actions/notifications";
+import { Bell, Check } from "lucide-react";
+import { markNotificationAsRead, markAllAsRead } from "@/lib/actions/notifications";
 import { useRouter, usePathname } from "next/navigation";
 
 type Notification = {
   id: string;
   message: string;
   read: boolean;
-  createdAt: Date;
+  createdAt: string | Date;
 };
 
 export function NotificationBell() {
@@ -19,23 +19,47 @@ export function NotificationBell() {
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  async function fetchNotifications() {
-    const res = await getNotifications();
-    if (res.notifications) {
-      setNotifications(res.notifications as any);
-    }
-    setLoading(false);
-  }
-
   useEffect(() => {
-    fetchNotifications();
-    
-    // Refresh contínuo a cada 15 segundos
-    const intervalId = setInterval(() => {
-      fetchNotifications();
-    }, 15000);
+    let cancelled = false;
 
-    return () => clearInterval(intervalId);
+    const load = async () => {
+      try {
+        const res = await fetch("/api/notifications", { cache: "no-store" });
+        if (res.ok && !cancelled) {
+          const data = await res.json();
+          if (Array.isArray(data.notifications)) {
+            setNotifications(data.notifications);
+          }
+        }
+      } catch {
+        // Silencioso para não impactar a navegação
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    void load();
+
+    // Refresh leve a cada 60s apenas quando a aba estiver ativa
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void load();
+      }
+    }, 60000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void load();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      cancelled = true;
+      clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, []);
 
   const unreadCount = notifications.filter(n => !n.read).length;

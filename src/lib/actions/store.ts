@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireTenantAccess } from "@/lib/tenant";
 import { slugify } from "@/lib/utils";
@@ -19,12 +19,16 @@ export async function createCategory(formData: FormData): Promise<void> {
   });
 
   revalidatePath("/dashboard/categories");
+  revalidatePath(`/${tenant.slug}`);
+  revalidateTag(`store-${tenant.slug}`, "max");
 }
 
 export async function deleteCategory(id: string): Promise<void> {
   const { tenant } = await requireTenantAccess();
   await prisma.category.deleteMany({ where: { id, tenantId: tenant.id } });
   revalidatePath("/dashboard/categories");
+  revalidatePath(`/${tenant.slug}`);
+  revalidateTag(`store-${tenant.slug}`, "max");
 }
 
 export async function updateCategory(id: string, formData: FormData): Promise<void> {
@@ -39,6 +43,8 @@ export async function updateCategory(id: string, formData: FormData): Promise<vo
   });
 
   revalidatePath("/dashboard/categories");
+  revalidatePath(`/${tenant.slug}`);
+  revalidateTag(`store-${tenant.slug}`, "max");
 }
 
 export async function createProduct(formData: FormData) {
@@ -87,7 +93,8 @@ export async function createProduct(formData: FormData) {
   });
 
   revalidatePath("/dashboard/products");
-  revalidatePath(`/loja/${tenant.slug}`);
+  revalidatePath(`/${tenant.slug}`);
+  revalidateTag(`store-${tenant.slug}`, "max");
   
   return { success: true };
 }
@@ -130,97 +137,86 @@ export async function updateProduct(formData: FormData) {
   });
 
   revalidatePath("/dashboard/products");
-  revalidatePath(`/loja/${tenant.slug}`);
+  revalidatePath(`/${tenant.slug}`);
+  revalidateTag(`store-${tenant.slug}`, "max");
 }
 
 export async function deleteProduct(id: string): Promise<void> {
   const { tenant } = await requireTenantAccess();
   await prisma.product.deleteMany({ where: { id, tenantId: tenant.id } });
   revalidatePath("/dashboard/products");
-  revalidatePath(`/loja/${tenant.slug}`);
+  revalidatePath(`/${tenant.slug}`);
+  revalidateTag(`store-${tenant.slug}`, "max");
 }
 
 export async function updateStoreSettings(formData: FormData): Promise<void> {
   const { tenant } = await requireTenantAccess();
 
   const logoFile = formData.get("logo") as File | null;
-  let logoUrl = tenant.logoUrl;
+  let newLogoUrl: string | undefined;
 
   if (logoFile && logoFile.size > 0) {
     const bytes = await logoFile.arrayBuffer();
     const buffer = Buffer.from(bytes);
-    logoUrl = `data:${logoFile.type};base64,${buffer.toString("base64")}`;
+    newLogoUrl = `data:${logoFile.type};base64,${buffer.toString("base64")}`;
   }
 
-  const existingSettings = await prisma.storeSettings.findUnique({ where: { tenantId: tenant.id } });
-  
   const banner1File = formData.get("banner1Image") as File | null;
-  let banner1ImageUrl = existingSettings?.banner1ImageUrl;
+  let newBanner1ImageUrl: string | undefined;
   if (banner1File && banner1File.size > 0) {
     const bytes = await banner1File.arrayBuffer();
-    banner1ImageUrl = `data:${banner1File.type};base64,${Buffer.from(bytes).toString("base64")}`;
+    newBanner1ImageUrl = `data:${banner1File.type};base64,${Buffer.from(bytes).toString("base64")}`;
   }
 
   const banner2File = formData.get("banner2Image") as File | null;
-  let banner2ImageUrl = existingSettings?.banner2ImageUrl;
+  let newBanner2ImageUrl: string | undefined;
   if (banner2File && banner2File.size > 0) {
     const bytes = await banner2File.arrayBuffer();
-    banner2ImageUrl = `data:${banner2File.type};base64,${Buffer.from(bytes).toString("base64")}`;
+    newBanner2ImageUrl = `data:${banner2File.type};base64,${Buffer.from(bytes).toString("base64")}`;
   }
+
+  const settingsBaseData = {
+    pixKey: String(formData.get("pixKey") ?? ""),
+    mpAccessToken: String(formData.get("mpAccessToken") ?? ""),
+    mpPublicKey: String(formData.get("mpPublicKey") ?? ""),
+    contactEmail: String(formData.get("contactEmail") ?? ""),
+    contactPhone: String(formData.get("contactPhone") ?? ""),
+    document: String(formData.get("document") ?? ""),
+    address: String(formData.get("address") ?? ""),
+    freeShippingMinAmount: formData.get("freeShippingMinAmount")
+      ? parseFloat(String(formData.get("freeShippingMinAmount")))
+      : null,
+    banner1Tag: String(formData.get("banner1Tag") ?? "CUPONS"),
+    banner1Title: String(formData.get("banner1Title") ?? "Frete Grátis"),
+    banner1Subtitle: String(formData.get("banner1Subtitle") ?? "Confira condições"),
+    banner1Color: String(formData.get("banner1Color") ?? "bg-gradient-to-br from-orange-500 to-red-500"),
+    banner1Mode: String(formData.get("banner1Mode") ?? "DYNAMIC"),
+    banner2Tag: String(formData.get("banner2Tag") ?? "NOVIDADE"),
+    banner2Title: String(formData.get("banner2Title") ?? "Cashback"),
+    banner2Subtitle: String(formData.get("banner2Subtitle") ?? "Em todas as compras"),
+    banner2Color: String(formData.get("banner2Color") ?? "bg-slate-900"),
+    banner2Mode: String(formData.get("banner2Mode") ?? "DYNAMIC"),
+  };
 
   await prisma.tenant.update({
     where: { id: tenant.id },
     data: {
       name: String(formData.get("name") ?? tenant.name),
-      logoUrl: logoUrl,
+      ...(newLogoUrl !== undefined ? { logoUrl: newLogoUrl } : {}),
       description: String(formData.get("description") ?? ""),
       primaryColor: String(formData.get("primaryColor") ?? tenant.primaryColor),
       secondaryColor: String(formData.get("secondaryColor") ?? tenant.secondaryColor),
       settings: {
         upsert: {
           create: {
-            pixKey: String(formData.get("pixKey") ?? ""),
-            mpAccessToken: String(formData.get("mpAccessToken") ?? ""),
-            mpPublicKey: String(formData.get("mpPublicKey") ?? ""),
-            contactEmail: String(formData.get("contactEmail") ?? ""),
-            contactPhone: String(formData.get("contactPhone") ?? ""),
-            document: String(formData.get("document") ?? ""),
-            address: String(formData.get("address") ?? ""),
-            freeShippingMinAmount: formData.get("freeShippingMinAmount") ? parseFloat(String(formData.get("freeShippingMinAmount"))) : null,
-            banner1Tag: String(formData.get("banner1Tag") ?? "CUPONS"),
-            banner1Title: String(formData.get("banner1Title") ?? "Frete Grátis"),
-            banner1Subtitle: String(formData.get("banner1Subtitle") ?? "Confira condições"),
-            banner1Color: String(formData.get("banner1Color") ?? "bg-gradient-to-br from-orange-500 to-red-500"),
-            banner1Mode: String(formData.get("banner1Mode") ?? "DYNAMIC"),
-            banner1ImageUrl: banner1ImageUrl,
-            banner2Tag: String(formData.get("banner2Tag") ?? "NOVIDADE"),
-            banner2Title: String(formData.get("banner2Title") ?? "Cashback"),
-            banner2Subtitle: String(formData.get("banner2Subtitle") ?? "Em todas as compras"),
-            banner2Color: String(formData.get("banner2Color") ?? "bg-slate-900"),
-            banner2Mode: String(formData.get("banner2Mode") ?? "DYNAMIC"),
-            banner2ImageUrl: banner2ImageUrl,
+            ...settingsBaseData,
+            ...(newBanner1ImageUrl !== undefined ? { banner1ImageUrl: newBanner1ImageUrl } : {}),
+            ...(newBanner2ImageUrl !== undefined ? { banner2ImageUrl: newBanner2ImageUrl } : {}),
           },
           update: {
-            pixKey: String(formData.get("pixKey") ?? ""),
-            mpAccessToken: String(formData.get("mpAccessToken") ?? ""),
-            mpPublicKey: String(formData.get("mpPublicKey") ?? ""),
-            contactEmail: String(formData.get("contactEmail") ?? ""),
-            contactPhone: String(formData.get("contactPhone") ?? ""),
-            document: String(formData.get("document") ?? ""),
-            address: String(formData.get("address") ?? ""),
-            freeShippingMinAmount: formData.get("freeShippingMinAmount") ? parseFloat(String(formData.get("freeShippingMinAmount"))) : null,
-            banner1Tag: String(formData.get("banner1Tag") ?? "CUPONS"),
-            banner1Title: String(formData.get("banner1Title") ?? "Frete Grátis"),
-            banner1Subtitle: String(formData.get("banner1Subtitle") ?? "Confira condições"),
-            banner1Color: String(formData.get("banner1Color") ?? "bg-gradient-to-br from-orange-500 to-red-500"),
-            banner1Mode: String(formData.get("banner1Mode") ?? "DYNAMIC"),
-            banner1ImageUrl: banner1ImageUrl,
-            banner2Tag: String(formData.get("banner2Tag") ?? "NOVIDADE"),
-            banner2Title: String(formData.get("banner2Title") ?? "Cashback"),
-            banner2Subtitle: String(formData.get("banner2Subtitle") ?? "Em todas as compras"),
-            banner2Color: String(formData.get("banner2Color") ?? "bg-slate-900"),
-            banner2Mode: String(formData.get("banner2Mode") ?? "DYNAMIC"),
-            banner2ImageUrl: banner2ImageUrl,
+            ...settingsBaseData,
+            ...(newBanner1ImageUrl !== undefined ? { banner1ImageUrl: newBanner1ImageUrl } : {}),
+            ...(newBanner2ImageUrl !== undefined ? { banner2ImageUrl: newBanner2ImageUrl } : {}),
           },
         },
       },
@@ -228,7 +224,9 @@ export async function updateStoreSettings(formData: FormData): Promise<void> {
   });
 
   revalidatePath("/dashboard/settings");
-  revalidatePath(`/loja/${tenant.slug}`);
+  revalidatePath("/dashboard");
+  revalidatePath(`/${tenant.slug}`);
+  revalidateTag(`store-${tenant.slug}`, "max");
 }
 
 export async function aiGenerateDescription(formData: FormData) {
@@ -250,12 +248,6 @@ export async function aiGenerateDescription(formData: FormData) {
 }
 
 export async function createOrder(formData: FormData, tenantSlug: string) {
-  const tenant = await prisma.tenant.findUnique({
-    where: { slug: tenantSlug },
-    include: { products: true },
-  });
-  if (!tenant) return { error: "Loja não encontrada." };
-
   const customerName = String(formData.get("customerName") ?? "").trim();
   const customerEmail = String(formData.get("customerEmail") ?? "").trim().toLowerCase();
   const customerPhone = String(formData.get("customerPhone") ?? "").trim();
@@ -298,9 +290,22 @@ export async function createOrder(formData: FormData, tenantSlug: string) {
 
   if (!cart.length) return { error: "Carrinho vazio." };
 
+  const tenant = await prisma.tenant.findUnique({
+    where: { slug: tenantSlug },
+    select: { id: true },
+  });
+  if (!tenant) return { error: "Loja não encontrada." };
+
+  const productIds = Array.from(new Set(cart.map((c) => c.productId)));
+  const dbProducts = await prisma.product.findMany({
+    where: { tenantId: tenant.id, active: true, id: { in: productIds } },
+    select: { id: true, name: true, price: true, stock: true },
+  });
+  const productMap = new Map(dbProducts.map((p) => [p.id, p]));
+
   const items = cart
     .map((item) => {
-      const product = tenant.products.find((p) => p.id === item.productId && p.active);
+      const product = productMap.get(item.productId);
       if (!product || product.stock < item.quantity) return null;
       return {
         productId: product.id,
@@ -313,7 +318,7 @@ export async function createOrder(formData: FormData, tenantSlug: string) {
     productId: string;
     productName: string;
     quantity: number;
-    unitPrice: typeof tenant.products[0]["price"];
+    unitPrice: (typeof dbProducts)[number]["price"];
   }[];
 
   if (!items.length) return { error: "Produtos indisponíveis no carrinho." };

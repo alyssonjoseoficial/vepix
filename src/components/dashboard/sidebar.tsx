@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
@@ -93,7 +94,7 @@ export function DashboardSidebar({
         </button>
         <div className="flex flex-col items-center justify-center opacity-60 pointer-events-none">
            <span className="text-[10px] text-slate-400 mb-1.5 font-medium uppercase tracking-wider">Powered by</span>
-           <img src="/vepix_logo.png" alt="VePix" className="h-5 w-auto grayscale" />
+           <Image src="/vepix_logo.png" alt="VePix" width={80} height={20} className="h-5 w-auto grayscale" />
         </div>
       </div>
     </aside>

@@ -29,26 +29,38 @@ export default async function ProductsPage({
     whereClause.categoryId = category;
   }
 
-  const [products, categories] = await Promise.all([
+  const [products, categories, editingProductRaw] = await Promise.all([
     prisma.product.findMany({
       where: whereClause,
       orderBy: { createdAt: "desc" },
-      include: { category: true },
+      select: {
+        id: true,
+        name: true,
+        price: true,
+        stock: true,
+        imageUrls: true,
+        category: { select: { name: true } },
+      },
     }),
-    prisma.category.findMany({ where: { tenantId: tenant.id }, orderBy: { name: "asc" } }),
+    prisma.category.findMany({
+      where: { tenantId: tenant.id },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
+    edit
+      ? prisma.product.findFirst({
+          where: { id: edit, tenantId: tenant.id },
+        })
+      : Promise.resolve(null),
   ]);
 
-  let editingProduct = null;
-  if (edit) {
-    const p = products.find((p) => p.id === edit);
-    if (p) {
-      editingProduct = {
-        ...p,
-        price: Number(p.price),
-        comparePrice: p.comparePrice ? Number(p.comparePrice) : null,
-      };
-    }
-  }
+  const editingProduct = editingProductRaw
+    ? {
+        ...editingProductRaw,
+        price: Number(editingProductRaw.price),
+        comparePrice: editingProductRaw.comparePrice ? Number(editingProductRaw.comparePrice) : null,
+      }
+    : null;
 
   return (
     <div className="grid gap-8 xl:grid-cols-[380px_1fr]">
@@ -76,7 +88,7 @@ export default async function ProductsPage({
                 <div className="flex items-center gap-4">
                   {Array.isArray(product.imageUrls) && product.imageUrls.length > 0 ? (
                     <div className="relative h-12 w-12 rounded-md overflow-hidden bg-slate-100">
-                      <Image src={String(product.imageUrls[0])} alt={product.name} fill className="object-cover" />
+                      <Image src={String(product.imageUrls[0])} alt={product.name} fill sizes="48px" className="object-cover" />
                     </div>
                   ) : (
                     <div className="flex h-12 w-12 items-center justify-center rounded-md bg-slate-100 text-slate-400">

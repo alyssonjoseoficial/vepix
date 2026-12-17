@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { DashboardLayoutClient } from "@/components/dashboard/dashboard-layout-client";
 import { getCurrentTenant } from "@/lib/tenant";
-import { getTenantBillingInfo } from "@/lib/billing";
+import { calculateBillingInfo } from "@/lib/billing";
 import { BillingBlock } from "@/components/dashboard/billing-block";
 
 export default async function DashboardLayout({
@@ -18,7 +18,7 @@ export default async function DashboardLayout({
   const tenant = await getCurrentTenant();
   if (!tenant) redirect("/register");
 
-  const billingInfo = await getTenantBillingInfo(tenant.id);
+  const billingInfo = calculateBillingInfo(tenant.createdAt, tenant.subscription);
 
   return (
     <DashboardLayoutClient 

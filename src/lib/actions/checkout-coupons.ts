@@ -6,6 +6,7 @@ export async function validateCoupon(tenantSlug: string, code: string, cartTotal
   try {
     const tenant = await prisma.tenant.findUnique({
       where: { slug: tenantSlug },
+      select: { id: true },
     });
 
     if (!tenant) return { error: "Loja não encontrada." };

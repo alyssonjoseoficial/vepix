@@ -1,45 +1,80 @@
 import { requirePlatformAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
-import { Card, CardTitle } from "@/components/ui/card";
-import { getTenantBillingInfo } from "@/lib/billing";
+import { Card } from "@/components/ui/card";
+import { calculateBillingInfo } from "@/lib/billing";
 import Link from "next/link";
 import { Search } from "lucide-react";
+
+const PAGE_SIZE = 50;
 
 export default async function AdminTenantsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; page?: string }>;
 }) {
   await requirePlatformAdmin();
-  const q = (await searchParams).q || "";
+  const params = await searchParams;
+  const q = params.q || "";
+  const page = Math.max(1, parseInt(params.page || "1", 10) || 1);
 
-  const tenants = await prisma.tenant.findMany({
-    where: q ? {
-      OR: [
-        { name: { contains: q } },
-        { slug: { contains: q } },
-      ]
-    } : undefined,
-    orderBy: { createdAt: "desc" },
-    include: {
-      subscription: { include: { plan: true } },
-      settings: true,
-      members: {
-        where: { role: "STORE_OWNER" },
-        include: { user: true }
-      },
-      _count: {
-        select: { products: true }
+  const whereClause = q
+    ? {
+        OR: [{ name: { contains: q } }, { slug: { contains: q } }],
       }
-    }
-  });
+    : undefined;
 
-  const tenantsWithBilling = await Promise.all(
-    tenants.map(async (tenant) => ({
-      ...tenant,
-      billing: await getTenantBillingInfo(tenant.id)
-    }))
-  );
+  // Query única e enxuta: sem logoUrl, sem settings/banners Base64 e sem N+1 de billing
+  const [tenants, totalTenants] = await Promise.all([
+    prisma.tenant.findMany({
+      where: whereClause,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        active: true,
+        createdAt: true,
+        subscription: {
+          select: {
+            status: true,
+            currentPeriodEnd: true,
+            trialEndsAt: true,
+            plan: {
+              select: {
+                name: true,
+                maxProducts: true,
+              },
+            },
+          },
+        },
+        members: {
+          where: { role: "STORE_OWNER" },
+          take: 1,
+          select: {
+            user: {
+              select: {
+                name: true,
+                email: true,
+              },
+            },
+          },
+        },
+        _count: {
+          select: { products: true },
+        },
+      },
+    }),
+    prisma.tenant.count({ where: whereClause }),
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(totalTenants / PAGE_SIZE));
+
+  const tenantsWithBilling = tenants.map((tenant) => ({
+    ...tenant,
+    billing: calculateBillingInfo(tenant.createdAt, tenant.subscription),
+  }));
 
   return (
     <div className="space-y-6">
@@ -140,7 +175,7 @@ export default async function AdminTenantsPage({
               })}
               {tenants.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center text-slate-500">
+                  <td colSpan={6} className="px-6 py-8 text-center text-slate-500">
                     Nenhuma loja encontrada.
                   </td>
                 </tr>
@@ -148,6 +183,31 @@ export default async function AdminTenantsPage({
             </tbody>
           </table>
         </div>
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50 px-6 py-3 text-sm">
+            <span className="text-slate-500">
+              Página {page} de {totalPages} ({totalTenants} lojas)
+            </span>
+            <div className="flex gap-2">
+              {page > 1 && (
+                <Link
+                  href={`/admin/tenants?${q ? `q=${encodeURIComponent(q)}&` : ""}page=${page - 1}`}
+                  className="rounded-md border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  Anterior
+                </Link>
+              )}
+              {page < totalPages && (
+                <Link
+                  href={`/admin/tenants?${q ? `q=${encodeURIComponent(q)}&` : ""}page=${page + 1}`}
+                  className="rounded-md border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  Próxima
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
       </Card>
     </div>
   );

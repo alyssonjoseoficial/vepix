@@ -29,17 +29,26 @@ export default async function SupportPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  // Buscar a loja do usuário
-  const membership = await prisma.tenantMember.findFirst({
-    where: { userId: session.user.id },
-  });
+  let tenantId = session.user.tenantId;
+  if (!tenantId) {
+    const membership = await prisma.tenantMember.findFirst({
+      where: { userId: session.user.id },
+      select: { tenantId: true },
+    });
+    tenantId = membership?.tenantId ?? null;
+  }
 
-  if (!membership) return <div>Loja não encontrada.</div>;
+  if (!tenantId) return <div>Loja não encontrada.</div>;
 
   const tickets = await prisma.supportTicket.findMany({
-    where: { tenantId: membership.tenantId },
+    where: { tenantId },
     orderBy: { updatedAt: "desc" },
-    include: {
+    select: {
+      id: true,
+      subject: true,
+      status: true,
+      priority: true,
+      updatedAt: true,
       _count: { select: { messages: true } },
     },
   });

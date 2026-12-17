@@ -11,12 +11,37 @@ export async function processPayment(
 ) {
   const tenant = await prisma.tenant.findUnique({
     where: { slug: storeSlug },
-    include: { settings: true, products: true },
+    select: {
+      id: true,
+      name: true,
+      settings: {
+        select: { mpAccessToken: true },
+      },
+    },
   });
 
   if (!tenant || !tenant.settings?.mpAccessToken) {
     return { error: "Loja não configurada para pagamentos." };
   }
+
+  const cartProductIds = Array.from(
+    new Set((orderData.cart || []).map((item: any) => String(item.productId)))
+  ) as string[];
+
+  const dbProducts = await prisma.product.findMany({
+    where: {
+      tenantId: tenant.id,
+      active: true,
+      id: { in: cartProductIds },
+    },
+    select: {
+      id: true,
+      name: true,
+      price: true,
+      stock: true,
+    },
+  });
+  const productMap = new Map(dbProducts.map((p) => [p.id, p]));
 
   const client = new MercadoPagoConfig({ accessToken: tenant.settings.mpAccessToken });
   const payment = new Payment(client);
@@ -25,14 +50,14 @@ export async function processPayment(
     // 1. Calcular o total do pedido localmente (segurança)
     const items = orderData.cart
       .map((item: any) => {
-        const product = tenant.products.find((p) => p.id === item.productId && p.active);
+        const product = productMap.get(item.productId);
         if (!product || product.stock < item.quantity) return null;
         return {
           productId: product.id,
           productName: product.name,
           quantity: item.quantity,
           unitPrice: product.price,
-          price: product.price,
+          price: Number(product.price),
         };
       })
       .filter(Boolean) as any[];

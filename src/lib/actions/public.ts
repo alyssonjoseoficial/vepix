@@ -7,6 +7,7 @@ export async function getCartRecommendationsAction(storeSlug: string, cartItemId
   try {
     const tenant = await prisma.tenant.findUnique({
       where: { slug: storeSlug },
+      select: { id: true },
     });
 
     if (!tenant) return [];

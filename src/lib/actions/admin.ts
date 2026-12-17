@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requirePlatformAdmin } from "@/lib/admin";
 import { slugify } from "@/lib/utils";
@@ -9,7 +9,10 @@ import bcrypt from "bcryptjs";
 export async function toggleTenantStatus(tenantId: string) {
   await requirePlatformAdmin();
   
-  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { id: true, slug: true, active: true },
+  });
   if (!tenant) return { error: "Loja não encontrada." };
 
   await prisma.tenant.update({
@@ -19,6 +22,8 @@ export async function toggleTenantStatus(tenantId: string) {
 
   revalidatePath("/admin/tenants");
   revalidatePath(`/admin/tenants/${tenantId}`);
+  revalidatePath(`/${tenant.slug}`);
+  revalidateTag(`store-${tenant.slug}`, "max");
 }
 
 export async function upsertPlan(formData: FormData) {
@@ -48,6 +53,7 @@ export async function upsertPlan(formData: FormData) {
   }
 
   revalidatePath("/admin/plans");
+  revalidatePath("/");
 }
 
 export async function createSuperAdminUser(formData: FormData) {
@@ -188,7 +194,17 @@ export async function extendTenantAccess(tenantId: string, days: number = 30) {
   
   const tenant = await prisma.tenant.findUnique({ 
     where: { id: tenantId },
-    include: { subscription: true }
+    select: {
+      id: true,
+      slug: true,
+      active: true,
+      subscription: {
+        select: {
+          id: true,
+          currentPeriodEnd: true,
+        },
+      },
+    },
   });
   
   if (!tenant) return { error: "Loja não encontrada." };
@@ -231,4 +247,6 @@ export async function extendTenantAccess(tenantId: string, days: number = 30) {
 
   revalidatePath("/admin/tenants");
   revalidatePath(`/admin/tenants/${tenantId}`);
+  revalidatePath(`/${tenant.slug}`);
+  revalidateTag(`store-${tenant.slug}`, "max");
 }

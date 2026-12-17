@@ -3,9 +3,14 @@ import { prisma } from "@/lib/prisma";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  
+
   const tenant = await prisma.tenant.findUnique({
-    where: { slug }
+    where: { slug },
+    select: {
+      name: true,
+      description: true,
+      primaryColor: true,
+    },
   });
 
   if (!tenant) {
@@ -24,15 +29,19 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
       {
         src: `/api/public/${slug}/logo`,
         sizes: "192x192",
-        type: "image/png"
+        type: "image/png",
       },
       {
         src: `/api/public/${slug}/logo`,
         sizes: "512x512",
-        type: "image/png"
-      }
-    ]
+        type: "image/png",
+      },
+    ],
   };
 
-  return NextResponse.json(manifest);
+  return NextResponse.json(manifest, {
+    headers: {
+      "Cache-Control": "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400",
+    },
+  });
 }

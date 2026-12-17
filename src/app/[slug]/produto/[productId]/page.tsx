@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getStorefrontTenantMeta } from "@/lib/tenant";
 import { StoreHeader } from "@/components/store/header";
 import { formatCurrency } from "@/lib/utils";
 import { ProductDetailClient } from "@/components/store/product-detail-client";
@@ -16,17 +17,14 @@ export default async function ProductPage({
 }) {
   const { slug, productId } = await params;
 
-  const tenant = await prisma.tenant.findUnique({
-    where: { slug },
-  });
-
+  const tenant = await getStorefrontTenantMeta(slug);
   if (!tenant) notFound();
 
   const product = await prisma.product.findUnique({
     where: { id: productId, tenantId: tenant.id },
-    include: { 
-      category: true,
-      reviews: { orderBy: { createdAt: "desc" } }
+    include: {
+      category: { select: { id: true, name: true } },
+      reviews: { orderBy: { createdAt: "desc" }, take: 50 },
     },
   });
 
@@ -36,10 +34,17 @@ export default async function ProductPage({
   const comparePrice = product.comparePrice ? Number(product.comparePrice) : null;
   const productImages = Array.isArray(product.imageUrls) ? (product.imageUrls as string[]) : [];
 
+  const headerStore = {
+    name: tenant.name,
+    slug: tenant.slug,
+    primaryColor: tenant.primaryColor,
+    logoUrl: tenant.logoUrl,
+  };
+
   return (
     <CartProvider storeSlug={tenant.slug}>
       <div className="min-h-screen bg-slate-50">
-        <StoreHeader store={tenant} />
+        <StoreHeader store={headerStore} />
         
         <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
           <div className="grid gap-12 lg:grid-cols-12">

@@ -7,6 +7,7 @@ import { CartProvider } from "@/components/store/cart-context";
 import { formatCurrency } from "@/lib/utils";
 import { CheckCircle2, Truck, Calendar, Package, Copy } from "lucide-react";
 import { MercadoPagoConfig, Payment } from "mercadopago";
+import { getStorefrontTenantMeta } from "@/lib/tenant";
 import { OrderSuccessClient } from "./order-success-client";
 
 export default async function OrderSuccessPage({
@@ -15,24 +16,31 @@ export default async function OrderSuccessPage({
   params: Promise<{ slug: string; orderId: string }>;
 }) {
   const { slug, orderId } = await params;
-  const tenant = await prisma.tenant.findUnique({
-    where: { slug },
-    include: { settings: true },
-  });
+  const tenant = await getStorefrontTenantMeta(slug);
   if (!tenant) notFound();
 
-  const order = await prisma.order.findFirst({
-    where: { id: orderId, tenantId: tenant.id },
-    include: { items: true },
-  });
+  const [order, settings] = await Promise.all([
+    prisma.order.findFirst({
+      where: { id: orderId, tenantId: tenant.id },
+      include: { items: true },
+    }),
+    prisma.storeSettings.findUnique({
+      where: { tenantId: tenant.id },
+      select: {
+        mpAccessToken: true,
+        pixKey: true,
+        contactEmail: true,
+      },
+    }),
+  ]);
   if (!order) notFound();
 
   let qrCode = null;
   let qrCodeBase64 = null;
 
-  if (order.status === "PENDING" && order.paymentMethod === "PIX" && order.trackingCode && tenant.settings?.mpAccessToken) {
+  if (order.status === "PENDING" && order.paymentMethod === "PIX" && order.trackingCode && settings?.mpAccessToken) {
     try {
-      const client = new MercadoPagoConfig({ accessToken: tenant.settings.mpAccessToken });
+      const client = new MercadoPagoConfig({ accessToken: settings.mpAccessToken });
       const payment = new Payment(client);
       const mpPayment = await payment.get({ id: order.trackingCode });
       
@@ -43,10 +51,17 @@ export default async function OrderSuccessPage({
     }
   }
 
+  const headerStore = {
+    name: tenant.name,
+    slug: tenant.slug,
+    primaryColor: tenant.primaryColor,
+    logoUrl: tenant.logoUrl,
+  };
+
   return (
     <CartProvider storeSlug={slug}>
       <div className="min-h-screen bg-slate-50">
-      <StoreHeader store={tenant} />
+      <StoreHeader store={headerStore} />
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
         <CheckCircle2 className="mx-auto h-16 w-16 text-emerald-500" />
         <h1 className="mt-6 text-3xl font-bold text-slate-900">
@@ -114,14 +129,14 @@ export default async function OrderSuccessPage({
                   </p>
                 </div>
               </div>
-            ) : tenant.settings?.pixKey ? (
+            ) : settings?.pixKey ? (
               <div className="text-left bg-white p-4 rounded-xl shadow-sm border border-emerald-100">
                 <p className="font-semibold text-emerald-900">Transferência PIX Direta</p>
                 <p className="mt-2 text-sm text-slate-600">
-                  Chave: <strong className="text-slate-900 bg-slate-100 px-2 py-1 rounded">{tenant.settings.pixKey}</strong>
+                  Chave: <strong className="text-slate-900 bg-slate-100 px-2 py-1 rounded">{settings.pixKey}</strong>
                 </p>
                 <p className="mt-3 text-xs text-emerald-700 bg-emerald-50 p-2 rounded">
-                  ⚠️ Envie o comprovante para {tenant.settings.contactEmail ?? "o vendedor"}.
+                  ⚠️ Envie o comprovante para {settings.contactEmail ?? "o vendedor"}.
                 </p>
               </div>
             ) : (

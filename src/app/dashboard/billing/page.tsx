@@ -2,13 +2,13 @@ export const dynamic = 'force-dynamic';
 import { getCurrentTenant } from "@/lib/tenant";
 import { BillingBlock } from "@/components/dashboard/billing-block";
 import { redirect } from "next/navigation";
-import { getTenantBillingInfo } from "@/lib/billing";
+import { calculateBillingInfo } from "@/lib/billing";
 
 export default async function BillingPage() {
   const tenant = await getCurrentTenant();
   if (!tenant) redirect("/register");
 
-  const billing = await getTenantBillingInfo(tenant.id);
+  const billing = calculateBillingInfo(tenant.createdAt, tenant.subscription);
 
   return (
     <div>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { formatCurrency } from "@/lib/utils";
 import { useCart } from "@/components/store/cart-context";
 import { useRouter } from "next/navigation";
@@ -55,12 +56,24 @@ export function ProductCard({
     >
       <div className="relative aspect-square w-full overflow-hidden bg-slate-50">
         {product.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={product.imageUrl}
-            alt={product.name}
-            className="h-full w-full object-contain p-2 transition duration-300 group-hover:scale-105"
-          />
+          product.imageUrl.startsWith("http://") || product.imageUrl.startsWith("https://") || product.imageUrl.startsWith("/") ? (
+            <Image
+              src={product.imageUrl}
+              alt={product.name}
+              fill
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 18vw"
+              className="object-contain p-2 transition duration-300 group-hover:scale-105"
+            />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={product.imageUrl}
+              alt={product.name}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-contain p-2 transition duration-300 group-hover:scale-105"
+            />
+          )
         ) : (
           <div className="flex h-full flex-col items-center justify-center text-slate-300">
             <ShoppingBag className="mb-1 h-6 w-6 opacity-30" />

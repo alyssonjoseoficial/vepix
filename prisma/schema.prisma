@@ -78,6 +78,8 @@ model User {
   supportMessages SupportMessage[]
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
+
+  @@index([role])
 }
 
 model Account {
@@ -150,6 +152,9 @@ model Tenant {
   settings       StoreSettings?
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
+
+  @@index([active])
+  @@index([createdAt])
 }
 
 model TenantMember {
@@ -178,6 +183,8 @@ model Subscription {
   invoices             Invoice[]
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
+
+  @@index([status])
 }
 
 model Invoice {
@@ -197,6 +204,8 @@ model Invoice {
   updatedAt       DateTime      @updatedAt
 
   @@index([tenantId, status])
+  @@index([status, paidAt])
+  @@index([status, dueDate])
 }
 
 model StoreSettings {
@@ -264,6 +273,7 @@ model Product {
 
   @@unique([tenantId, slug])
   @@index([tenantId, active])
+  @@index([tenantId, active, createdAt])
 }
 
 model Customer {
@@ -306,6 +316,8 @@ model Order {
   updatedAt     DateTime      @updatedAt
 
   @@index([tenantId, status])
+  @@index([tenantId, createdAt])
+  @@index([tenantId, status, createdAt])
 }
 
 model OrderItem {
@@ -325,6 +337,9 @@ model PlatformNotification {
   read      Boolean  @default(false)
   tenantId  String?
   createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, read])
 }
 
 model Coupon {
@@ -360,6 +375,8 @@ model SupportTicket {
   updatedAt   DateTime         @updatedAt
 
   @@index([tenantId, status])
+  @@index([updatedAt])
+  @@index([tenantId, updatedAt])
 }
 
 model SupportMessage {

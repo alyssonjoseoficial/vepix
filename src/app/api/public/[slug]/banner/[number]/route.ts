@@ -7,21 +7,36 @@ export async function GET(
 ) {
   try {
     const { slug, number } = await params;
-    
-    const tenant = await prisma.tenant.findUnique({
-      where: { slug },
-      include: { settings: true },
-    });
 
-    if (!tenant || !tenant.settings) {
+    if (number !== "1" && number !== "2") {
       return new NextResponse("Not found", { status: 404 });
     }
 
-    const bannerField = `banner${number}ImageUrl` as keyof typeof tenant.settings;
-    const bannerUrl = tenant.settings[bannerField] as string | null;
+    const tenant = await prisma.tenant.findUnique({
+      where: { slug },
+      select: {
+        settings: {
+          select:
+            number === "1"
+              ? { banner1ImageUrl: true }
+              : { banner2ImageUrl: true },
+        },
+      },
+    });
 
-    if (!bannerUrl || !bannerUrl.startsWith("data:image")) {
-      return new NextResponse("Not found or not base64", { status: 404 });
+    const settings = tenant?.settings as
+      | { banner1ImageUrl?: string | null; banner2ImageUrl?: string | null }
+      | null
+      | undefined;
+    const bannerUrl =
+      number === "1" ? settings?.banner1ImageUrl : settings?.banner2ImageUrl;
+
+    if (!bannerUrl) {
+      return new NextResponse("Not found", { status: 404 });
+    }
+
+    if (!bannerUrl.startsWith("data:image")) {
+      return NextResponse.redirect(bannerUrl);
     }
 
     const matches = bannerUrl.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);

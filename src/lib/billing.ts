@@ -1,36 +1,37 @@
+import { cache } from "react";
 import { prisma } from "./prisma";
 
 export type BillingStatus = "TRIAL" | "ACTIVE" | "WARNING" | "PAST_DUE" | "BLOCKED";
+
+export interface BillingSubscriptionInput {
+  status?: string | null;
+  currentPeriodEnd?: Date | string | null;
+  [key: string]: unknown;
+}
 
 export interface TenantBillingInfo {
   status: BillingStatus;
   daysRemaining: number;
   trialEndsAt: Date;
   currentPeriodEnd: Date | null;
-  subscription: any | null;
+  subscription: BillingSubscriptionInput | null;
 }
 
-export async function getTenantBillingInfo(tenantId: string): Promise<TenantBillingInfo> {
-  const tenant = await prisma.tenant.findUnique({
-    where: { id: tenantId },
-    include: { subscription: true },
-  });
-
-  if (!tenant) {
-    throw new Error("Tenant não encontrado");
-  }
-
+export function calculateBillingInfo(
+  createdAt: Date | string,
+  subscription: BillingSubscriptionInput | null | undefined
+): TenantBillingInfo {
   const now = new Date();
-  
+
   // Trial de 14 dias a partir da criação da loja
-  const trialEndsAt = new Date(tenant.createdAt);
+  const trialEndsAt = new Date(createdAt);
   trialEndsAt.setDate(trialEndsAt.getDate() + 14);
 
   const isTrialActive = now <= trialEndsAt;
-  
-  const subscription = tenant.subscription;
-  const currentPeriodEnd = subscription?.currentPeriodEnd ? new Date(subscription.currentPeriodEnd) : null;
-  
+  const currentPeriodEnd = subscription?.currentPeriodEnd
+    ? new Date(subscription.currentPeriodEnd)
+    : null;
+
   let status: BillingStatus;
   let daysRemaining = 0;
 
@@ -51,7 +52,9 @@ export async function getTenantBillingInfo(tenantId: string): Promise<TenantBill
       status = "BLOCKED";
     }
   } else if (isTrialActive) {
-    const daysToTrialEnd = Math.ceil((trialEndsAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    const daysToTrialEnd = Math.ceil(
+      (trialEndsAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
+    );
     if (daysToTrialEnd <= 5) {
       status = "WARNING";
       daysRemaining = daysToTrialEnd;
@@ -69,6 +72,24 @@ export async function getTenantBillingInfo(tenantId: string): Promise<TenantBill
     daysRemaining,
     trialEndsAt,
     currentPeriodEnd,
-    subscription,
+    subscription: subscription ?? null,
   };
 }
+
+export const getTenantBillingInfo = cache(
+  async (tenantId: string): Promise<TenantBillingInfo> => {
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: {
+        createdAt: true,
+        subscription: true,
+      },
+    });
+
+    if (!tenant) {
+      throw new Error("Tenant não encontrado");
+    }
+
+    return calculateBillingInfo(tenant.createdAt, tenant.subscription);
+  }
+);

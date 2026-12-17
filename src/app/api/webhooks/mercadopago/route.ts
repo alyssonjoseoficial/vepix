@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import crypto from "crypto";
 import { MercadoPagoConfig, Payment } from "mercadopago";
@@ -41,7 +42,10 @@ export async function POST(req: NextRequest) {
       const [tenantId, planId] = mpPayment.external_reference.split("___");
       
       if (tenantId && planId) {
-        const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
+        const tenant = await prisma.tenant.findUnique({
+          where: { id: tenantId },
+          select: { id: true, slug: true, createdAt: true },
+        });
         if (!tenant) return NextResponse.json({ error: "Tenant não encontrado" }, { status: 404 });
 
         const existingSub = await prisma.subscription.findUnique({ where: { tenantId } });
@@ -86,6 +90,9 @@ export async function POST(req: NextRequest) {
             message: `🎉 Assinatura SaaS Confirmada! Seu plano foi ativado com sucesso.`,
           }
         });
+
+        revalidatePath(`/${tenant.slug}`);
+        revalidateTag(`store-${tenant.slug}`, "max");
       }
     }
 

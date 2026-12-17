@@ -1,13 +1,37 @@
 import { requireTenantAccess } from "@/lib/tenant";
+import { prisma } from "@/lib/prisma";
 import { updateStoreSettings } from "@/lib/actions/store";
 import { Card, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { BannerSettingsFields } from "@/components/dashboard/banner-settings-fields";
 import { SubmitButton } from "./submit-button";
 
 export default async function SettingsPage() {
   const { tenant } = await requireTenantAccess();
+
+  const settings = await prisma.storeSettings.findUnique({
+    where: { tenantId: tenant.id },
+    select: {
+      pixKey: true,
+      mpAccessToken: true,
+      mpPublicKey: true,
+      contactEmail: true,
+      contactPhone: true,
+      document: true,
+      address: true,
+      freeShippingMinAmount: true,
+      banner1Tag: true,
+      banner1Title: true,
+      banner1Subtitle: true,
+      banner1Color: true,
+      banner1Mode: true,
+      banner2Tag: true,
+      banner2Title: true,
+      banner2Subtitle: true,
+      banner2Color: true,
+      banner2Mode: true,
+    },
+  });
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -20,7 +44,7 @@ export default async function SettingsPage() {
             <div className="mt-2 flex items-center gap-4">
               {tenant.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={tenant.logoUrl.startsWith('data:image') ? `/api/public/${tenant.slug}/logo` : tenant.logoUrl} alt="Logo Atual" className="h-16 w-16 rounded-full object-cover border border-slate-200" />
+                <img src={tenant.logoUrl} alt="Logo Atual" className="h-16 w-16 rounded-full object-cover border border-slate-200" />
               ) : (
                 <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-500 border border-slate-200">
                   {tenant.name.charAt(0)}
@@ -56,7 +80,7 @@ export default async function SettingsPage() {
               <Input
                 id="mpAccessToken"
                 name="mpAccessToken"
-                defaultValue={tenant.settings?.mpAccessToken || ""}
+                defaultValue={settings?.mpAccessToken || ""}
                 placeholder="APP_USR-..."
               />
               <p className="mt-1 text-xs text-slate-500">
@@ -69,7 +93,7 @@ export default async function SettingsPage() {
               <Input
                 id="mpPublicKey"
                 name="mpPublicKey"
-                defaultValue={tenant.settings?.mpPublicKey || ""}
+                defaultValue={settings?.mpPublicKey || ""}
                 placeholder="APP_USR-..."
               />
               <p className="mt-1 text-xs text-slate-500">
@@ -82,7 +106,7 @@ export default async function SettingsPage() {
               <Input
                 id="pixKey"
                 name="pixKey"
-                defaultValue={tenant.settings?.pixKey || ""}
+                defaultValue={settings?.pixKey || ""}
                 placeholder="Seu CPF, CNPJ, E-mail ou Telefone"
               />
               <p className="mt-1 text-xs text-slate-500">
@@ -94,21 +118,21 @@ export default async function SettingsPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="contactEmail">E-mail de contato</Label>
-              <Input id="contactEmail" name="contactEmail" type="email" defaultValue={tenant.settings?.contactEmail ?? ""} />
+              <Input id="contactEmail" name="contactEmail" type="email" defaultValue={settings?.contactEmail ?? ""} />
             </div>
             <div>
               <Label htmlFor="contactPhone">Telefone</Label>
-              <Input id="contactPhone" name="contactPhone" defaultValue={tenant.settings?.contactPhone ?? ""} />
+              <Input id="contactPhone" name="contactPhone" defaultValue={settings?.contactPhone ?? ""} />
             </div>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="document">Documento (CNPJ ou CPF)</Label>
-              <Input id="document" name="document" defaultValue={tenant.settings?.document ?? ""} placeholder="Apenas números ou com formatação" />
+              <Input id="document" name="document" defaultValue={settings?.document ?? ""} placeholder="Apenas números ou com formatação" />
             </div>
             <div>
               <Label htmlFor="address">Endereço Físico completo</Label>
-              <Input id="address" name="address" defaultValue={tenant.settings?.address ?? ""} placeholder="Rua, Número, Bairro, Cidade, CEP" />
+              <Input id="address" name="address" defaultValue={settings?.address ?? ""} placeholder="Rua, Número, Bairro, Cidade, CEP" />
             </div>
           </div>
 
@@ -118,17 +142,17 @@ export default async function SettingsPage() {
           <div className="grid gap-4 sm:grid-cols-2 bg-slate-50 p-4 rounded-xl border border-slate-200">
             <div className="col-span-2">
               <Label htmlFor="freeShippingMinAmount" className="text-blue-700 font-bold">Valor Mínimo para Frete Grátis (R$)</Label>
-              <Input id="freeShippingMinAmount" name="freeShippingMinAmount" type="number" step="0.01" defaultValue={tenant.settings?.freeShippingMinAmount ? Number(tenant.settings.freeShippingMinAmount) : ""} placeholder="Ex: 300.00" />
+              <Input id="freeShippingMinAmount" name="freeShippingMinAmount" type="number" step="0.01" defaultValue={settings?.freeShippingMinAmount ? Number(settings.freeShippingMinAmount) : ""} placeholder="Ex: 300.00" />
               <p className="mt-1 text-xs text-slate-500">Deixe em branco para não oferecer frete grátis por valor.</p>
             </div>
           </div>
 
           <BannerSettingsFields 
-            settings={tenant.settings ? {
-              ...tenant.settings,
-              freeShippingMinAmount: tenant.settings.freeShippingMinAmount ? Number(tenant.settings.freeShippingMinAmount) : null,
-              banner1ImageUrl: tenant.settings.banner1ImageUrl?.startsWith('data:image') ? `/api/public/${tenant.slug}/banner/1` : tenant.settings.banner1ImageUrl,
-              banner2ImageUrl: tenant.settings.banner2ImageUrl?.startsWith('data:image') ? `/api/public/${tenant.slug}/banner/2` : tenant.settings.banner2ImageUrl,
+            settings={settings ? {
+              ...settings,
+              freeShippingMinAmount: settings.freeShippingMinAmount ? Number(settings.freeShippingMinAmount) : null,
+              banner1ImageUrl: tenant.banner1ImageUrl,
+              banner2ImageUrl: tenant.banner2ImageUrl,
             } : null} 
           />
           <SubmitButton />

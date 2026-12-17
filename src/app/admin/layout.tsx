@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { requirePlatformAdmin } from "@/lib/admin";
 import { LayoutDashboard, Store, Users, CreditCard, LogOut, LifeBuoy, DollarSign } from "lucide-react";
 import { signOut } from "@/lib/auth";
@@ -12,7 +13,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       {/* Sidebar */}
       <aside className="w-64 bg-slate-900 text-white flex flex-col">
         <div className="p-6">
-          <img src="/vepix_logo_LP.png" alt="VePix Logo" className="h-[60px] w-auto mb-6 object-contain" />
+          <Image src="/vepix_logo_LP.png" alt="VePix Logo" width={160} height={60} priority className="h-[60px] w-auto mb-6 object-contain" />
           <h1 className="text-xl font-bold text-white tracking-tight">SuperAdmin</h1>
           <p className="text-xs text-slate-400 mt-1">Gestão da Plataforma</p>
         </div>

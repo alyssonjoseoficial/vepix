@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireTenantAccess } from "@/lib/tenant";
 import { generateMercadoPagoCheckoutUrl } from "@/lib/mercadopago";
 import { prisma } from "@/lib/prisma";
@@ -129,6 +130,13 @@ export async function processSaaSPayment(planId: string, price: number, paymentD
           ...(isApproved ? { currentPeriodEnd: nextMonth } : {})
         }
       });
+    }
+
+    if (isApproved) {
+      revalidatePath("/dashboard/billing");
+      revalidatePath("/dashboard");
+      revalidatePath(`/${tenant.slug}`);
+      revalidateTag(`store-${tenant.slug}`, "max");
     }
 
     return { 

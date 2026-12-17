@@ -8,54 +8,59 @@ import { AnalyticsChart } from "@/components/dashboard/analytics-chart";
 export default async function DashboardPage() {
   const { tenant } = await requireTenantAccess();
 
-  const [orders, revenue] = await Promise.all([
-    prisma.order.findMany({
-      where: { tenantId: tenant.id },
-      orderBy: { createdAt: "desc" },
-      take: 5,
-      include: { items: true },
-    }),
-    prisma.order.aggregate({
-      where: { tenantId: tenant.id, status: { in: ["PAID", "SHIPPED", "DELIVERED"] } },
-      _sum: { total: true },
-    }),
-  ]);
-
   const fourteenDaysAgo = new Date();
   fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 13);
   fourteenDaysAgo.setHours(0, 0, 0, 0);
 
-  const recentPaidOrders = await prisma.order.findMany({
-    where: {
-      tenantId: tenant.id,
-      status: { in: ["PAID", "SHIPPED", "DELIVERED"] },
-      createdAt: { gte: fourteenDaysAgo }
-    },
-    select: {
-      total: true,
-      createdAt: true
-    }
-  });
+  const [orders, revenue, recentPaidOrders, productCount, orderCount, customerCount] =
+    await Promise.all([
+      prisma.order.findMany({
+        where: { tenantId: tenant.id },
+        orderBy: { createdAt: "desc" },
+        take: 5,
+        select: {
+          id: true,
+          customerName: true,
+          total: true,
+          status: true,
+          createdAt: true,
+        },
+      }),
+      prisma.order.aggregate({
+        where: { tenantId: tenant.id, status: { in: ["PAID", "SHIPPED", "DELIVERED"] } },
+        _sum: { total: true },
+      }),
+      prisma.order.findMany({
+        where: {
+          tenantId: tenant.id,
+          status: { in: ["PAID", "SHIPPED", "DELIVERED"] },
+          createdAt: { gte: fourteenDaysAgo },
+        },
+        select: {
+          total: true,
+          createdAt: true,
+        },
+      }),
+      prisma.product.count({ where: { tenantId: tenant.id } }),
+      prisma.order.count({ where: { tenantId: tenant.id } }),
+      prisma.customer.count({ where: { tenantId: tenant.id } }),
+    ]);
 
   const dailyData: Record<string, number> = {};
-  
+  const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    timeZone: "America/Sao_Paulo",
+  });
+
   for (let i = 13; i >= 0; i--) {
     const d = new Date();
     d.setDate(d.getDate() - i);
-    const dateString = new Intl.DateTimeFormat("pt-BR", { 
-      day: '2-digit', 
-      month: '2-digit',
-      timeZone: "America/Sao_Paulo"
-    }).format(d);
-    dailyData[dateString] = 0;
+    dailyData[dateFormatter.format(d)] = 0;
   }
 
   for (const order of recentPaidOrders) {
-    const dateString = new Intl.DateTimeFormat("pt-BR", { 
-      day: '2-digit', 
-      month: '2-digit',
-      timeZone: "America/Sao_Paulo"
-    }).format(order.createdAt);
+    const dateString = dateFormatter.format(order.createdAt);
     if (dailyData[dateString] !== undefined) {
       dailyData[dateString] += Number(order.total);
     }
@@ -63,13 +68,13 @@ export default async function DashboardPage() {
 
   const chartData = Object.entries(dailyData).map(([name, total]) => ({
     name,
-    total
+    total,
   }));
 
   const stats = [
-    { label: "Produtos", value: tenant._count.products, icon: Package },
-    { label: "Pedidos", value: tenant._count.orders, icon: ShoppingBag },
-    { label: "Clientes", value: tenant._count.customers, icon: Users },
+    { label: "Produtos", value: productCount, icon: Package },
+    { label: "Pedidos", value: orderCount, icon: ShoppingBag },
+    { label: "Clientes", value: customerCount, icon: Users },
     {
       label: "Receita",
       value: formatCurrency(Number(revenue._sum.total ?? 0)),

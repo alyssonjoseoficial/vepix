@@ -7,15 +7,44 @@ import { Store, Users, CreditCard, Activity } from "lucide-react";
 export default async function SuperAdminDashboard() {
   await requirePlatformAdmin();
 
-  // Metrics
-  const totalTenants = await prisma.tenant.count();
-  const activeTenants = await prisma.tenant.count({ where: { active: true } });
-  
-  const totalSuperAdmins = await prisma.user.count({ 
-    where: { role: { in: ["PLATFORM_ADMIN", "PLATFORM_OPERATOR"] } } 
-  });
-
-  const totalPlans = await prisma.plan.count({ where: { active: true } });
+  // Todas as métricas em paralelo (sem cascata e sem trafegar logoUrl Base64)
+  const [
+    totalTenants,
+    activeTenants,
+    totalSuperAdmins,
+    totalPlans,
+    recentTenants,
+    activeSubscriptions,
+  ] = await Promise.all([
+    prisma.tenant.count(),
+    prisma.tenant.count({ where: { active: true } }),
+    prisma.user.count({
+      where: { role: { in: ["PLATFORM_ADMIN", "PLATFORM_OPERATOR"] } },
+    }),
+    prisma.plan.count({ where: { active: true } }),
+    prisma.tenant.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        active: true,
+        createdAt: true,
+        subscription: {
+          select: {
+            plan: { select: { name: true } },
+          },
+        },
+      },
+    }),
+    prisma.subscription.findMany({
+      where: { tenant: { active: true } },
+      select: {
+        plan: { select: { priceMonthly: true } },
+      },
+    }),
+  ]);
 
   const stats = [
     { label: "Lojas Registradas", value: totalTenants, icon: Store },
@@ -24,20 +53,8 @@ export default async function SuperAdminDashboard() {
     { label: "Membros da Equipe", value: totalSuperAdmins, icon: Users },
   ];
 
-  const recentTenants = await prisma.tenant.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 5,
-    include: { subscription: { include: { plan: true } } },
-  });
-
-  // Calculate monthly revenue from active tenants
-  const activeTenantsWithPlans = await prisma.tenant.findMany({
-    where: { active: true },
-    include: { subscription: { include: { plan: true } } },
-  });
-  
-  const revenueMonthly = activeTenantsWithPlans.reduce((acc, tenant) => {
-    return acc + ((tenant.subscription?.plan?.priceMonthly || 0) / 100);
+  const revenueMonthly = activeSubscriptions.reduce((acc, sub) => {
+    return acc + (sub.plan?.priceMonthly || 0) / 100;
   }, 0);
 
   // Sync with Hub

@@ -10,40 +10,44 @@ import { Button } from "@/components/ui/button";
 
 export default async function AdminFinancePage() {
   await requirePlatformAdmin();
-  
-  const metrics = await getFinancialMetrics();
 
-  // Temporary fix for exorbitant invoice amounts created by the previous seed bug
-  const buggedInvoices = await prisma.invoice.findMany({ where: { amount: { gt: 1000 } } });
-  if (buggedInvoices.length > 0) {
-    for (const inv of buggedInvoices) {
-      await prisma.invoice.update({
-        where: { id: inv.id },
-        data: { amount: Number(inv.amount) / 100 }
-      });
-    }
-    // Re-fetch metrics if we changed something
-    return <div className="p-8 text-center"><p className="text-xl">Corrigindo faturas exorbitantes... Por favor, aperte F5 mais uma vez!</p></div>;
-  }
-
-  const recentInvoices = await prisma.invoice.findMany({
-    where: { status: "PAID" },
-    orderBy: { paidAt: "desc" },
-    take: 5,
-    include: { tenant: true, subscription: { include: { plan: true } } },
-  });
-
-  const overdueInvoices = await prisma.invoice.findMany({
-    where: { status: "OVERDUE" },
-    orderBy: { dueDate: "asc" },
-    include: { tenant: true, subscription: { include: { plan: true } } },
-  });
-
-  const canceledSubscriptions = await prisma.subscription.findMany({
-    where: { status: "CANCELED" },
-    orderBy: { updatedAt: "desc" },
-    include: { tenant: true, plan: true },
-  });
+  const [metrics, recentInvoices, overdueInvoices, canceledSubscriptions] =
+    await Promise.all([
+      getFinancialMetrics(),
+      prisma.invoice.findMany({
+        where: { status: "PAID" },
+        orderBy: { paidAt: "desc" },
+        take: 10,
+        select: {
+          id: true,
+          amount: true,
+          paidAt: true,
+          tenant: { select: { name: true } },
+        },
+      }),
+      prisma.invoice.findMany({
+        where: { status: "OVERDUE" },
+        orderBy: { dueDate: "asc" },
+        take: 50,
+        select: {
+          id: true,
+          amount: true,
+          dueDate: true,
+          tenant: { select: { name: true } },
+        },
+      }),
+      prisma.subscription.findMany({
+        where: { status: "CANCELED" },
+        orderBy: { updatedAt: "desc" },
+        take: 50,
+        select: {
+          id: true,
+          updatedAt: true,
+          tenant: { select: { name: true } },
+          plan: { select: { name: true } },
+        },
+      }),
+    ]);
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto">

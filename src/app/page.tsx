@@ -26,13 +26,18 @@ import { prisma } from "@/lib/prisma";
 import { formatCurrency } from "@/lib/utils";
 import Image from "next/image";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300; // Cache ISR de 5 minutos para os planos da landing page
 
 export default async function HomePage() {
-  const plans = await prisma.plan.findMany({
-    where: { active: true },
-    orderBy: { priceMonthly: "asc" },
-  });
+  let plans: Awaited<ReturnType<typeof prisma.plan.findMany>> = [];
+  try {
+    plans = await prisma.plan.findMany({
+      where: { active: true },
+      orderBy: { priceMonthly: "asc" },
+    });
+  } catch {
+    plans = [];
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-white selection:bg-blue-500 selection:text-white">
@@ -40,9 +45,12 @@ export default async function HomePage() {
       <header className="sticky top-0 z-50 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
           <Link href="/" className="flex items-center gap-2">
-            <img
+            <Image
               src="/vepix_logo_LP.png"
               alt="VePix Logo"
+              width={180}
+              height={68}
+              priority
               className="h-[52px] md:h-[68px] w-auto object-contain"
             />
           </Link>
@@ -623,9 +631,11 @@ export default async function HomePage() {
       <footer className="border-t border-slate-800/80 bg-slate-950 py-12">
         <div className="mx-auto max-w-7xl px-6 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-            <img
+            <Image
               src="/vepix_logo_LP.png"
               alt="VePix"
+              width={120}
+              height={40}
               className="h-10 w-auto object-contain opacity-80"
             />
             <span className="text-xs text-slate-400">

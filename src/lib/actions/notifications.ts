@@ -2,7 +2,6 @@
 
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { revalidatePath } from "next/cache";
 
 export async function getNotifications() {
   const session = await auth();
@@ -51,7 +50,6 @@ export async function markNotificationAsRead(id: string) {
     data: { read: true },
   });
 
-  revalidatePath("/"); // revalida geral pra garantir atualização visual
   return { success: true };
 }
 
@@ -71,6 +69,5 @@ export async function markAllAsRead() {
     data: { read: true },
   });
 
-  revalidatePath("/");
   return { success: true };
 }

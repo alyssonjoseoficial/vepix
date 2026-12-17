@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireTenantAccess } from "@/lib/tenant";
@@ -20,9 +21,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold text-slate-900">Pedido #{order.id.slice(-8)}</h1>
-        <a href="/dashboard/orders" className="text-sm font-semibold text-blue-600 hover:underline">
+        <Link href="/dashboard/orders" className="text-sm font-semibold text-blue-600 hover:underline">
           &larr; Voltar para pedidos
-        </a>
+        </Link>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">

@@ -10,37 +10,42 @@ export async function getFinancialMetrics() {
   const now = new Date();
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
-  // 1. Receita Recorrente Mensal (MRR) -> Soma dos planos de assinaturas ACTIVE (plan.priceMonthly é em centavos)
-  const activeSubscriptions = await prisma.subscription.findMany({
-    where: { status: "ACTIVE" },
-    include: { plan: true },
-  });
-  const mrr = activeSubscriptions.reduce((acc, sub) => acc + ((sub.plan?.priceMonthly || 0) / 100), 0);
+  const [
+    activeSubscriptions,
+    paidInvoicesSum,
+    overdueInvoicesSum,
+    newTenantsCount,
+    canceledCount,
+  ] = await Promise.all([
+    prisma.subscription.findMany({
+      where: { status: "ACTIVE" },
+      select: { plan: { select: { priceMonthly: true } } },
+    }),
+    prisma.invoice.aggregate({
+      where: {
+        status: "PAID",
+        paidAt: { gte: startOfMonth },
+      },
+      _sum: { amount: true },
+    }),
+    prisma.invoice.aggregate({
+      where: { status: "OVERDUE" },
+      _sum: { amount: true },
+    }),
+    prisma.tenant.count({
+      where: { createdAt: { gte: startOfMonth } },
+    }),
+    prisma.subscription.count({
+      where: { status: "CANCELED" },
+    }),
+  ]);
 
-  // 2. Receita do Mês -> Faturas pagas neste mês
-  const paidInvoices = await prisma.invoice.findMany({
-    where: {
-      status: "PAID",
-      paidAt: { gte: startOfMonth },
-    },
-  });
-  const revenueThisMonth = paidInvoices.reduce((acc, inv) => acc + Number(inv.amount), 0);
-
-  // 3. Inadimplência -> Faturas vencidas
-  const overdueInvoices = await prisma.invoice.findMany({
-    where: { status: "OVERDUE" },
-  });
-  const overdueAmount = overdueInvoices.reduce((acc, inv) => acc + Number(inv.amount), 0);
-
-  // 4. Lojas Novas no Mês
-  const newTenantsCount = await prisma.tenant.count({
-    where: { createdAt: { gte: startOfMonth } },
-  });
-
-  // 5. Churn -> Assinaturas Canceladas
-  const canceledCount = await prisma.subscription.count({
-    where: { status: "CANCELED" },
-  });
+  const mrr = activeSubscriptions.reduce(
+    (acc, sub) => acc + (sub.plan?.priceMonthly || 0) / 100,
+    0
+  );
+  const revenueThisMonth = Number(paidInvoicesSum._sum.amount ?? 0);
+  const overdueAmount = Number(overdueInvoicesSum._sum.amount ?? 0);
 
   return {
     mrr,

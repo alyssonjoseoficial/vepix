@@ -57,7 +57,8 @@ export function ActionableBanners({ settings, storeSlug }: ActionableBannersProp
         style={{ backgroundColor: b1Mode === "IMAGE" ? "transparent" : b1Color }}
       >
         {b1Mode === "IMAGE" && b1Image ? (
-          <img src={b1Image} alt={b1Title} className="absolute inset-0 w-full h-full object-cover" />
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={b1Image.startsWith("data:image") ? `/api/public/${storeSlug}/banner/1` : b1Image} alt={b1Title} loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover" />
         ) : (
           <>
             <span className="text-xs font-bold bg-white/20 px-2 py-0.5 rounded-sm w-fit mb-1 relative z-10">
@@ -78,7 +79,8 @@ export function ActionableBanners({ settings, storeSlug }: ActionableBannersProp
         style={{ backgroundColor: b2Mode === "IMAGE" ? "transparent" : b2Color }}
       >
         {b2Mode === "IMAGE" && b2Image ? (
-          <img src={b2Image} alt={b2Title} className="absolute inset-0 w-full h-full object-cover" />
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={b2Image.startsWith("data:image") ? `/api/public/${storeSlug}/banner/2` : b2Image} alt={b2Title} loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover" />
         ) : (
           <>
             <span className="text-xs font-bold bg-[#ee4d2d] px-2 py-0.5 rounded-sm w-fit mb-1 text-white relative z-10">

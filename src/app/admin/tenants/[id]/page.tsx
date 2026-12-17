@@ -3,7 +3,7 @@ import { requirePlatformAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
 import { Card, CardTitle } from "@/components/ui/card";
 import { toggleTenantStatus, extendTenantAccess } from "@/lib/actions/admin";
-import { getTenantBillingInfo } from "@/lib/billing";
+import { calculateBillingInfo } from "@/lib/billing";
 import Link from "next/link";
 
 export default async function AdminTenantDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -12,23 +12,51 @@ export default async function AdminTenantDetailPage({ params }: { params: Promis
 
   const tenant = await prisma.tenant.findUnique({
     where: { id },
-    include: {
-      settings: true,
-      subscription: { include: { plan: true } },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      active: true,
+      createdAt: true,
+      settings: {
+        select: {
+          document: true,
+          address: true,
+          contactEmail: true,
+          contactPhone: true,
+        },
+      },
+      subscription: {
+        select: {
+          id: true,
+          status: true,
+          currentPeriodEnd: true,
+          trialEndsAt: true,
+          plan: { select: { name: true } },
+        },
+      },
       members: {
         where: { role: "STORE_OWNER" },
-        include: { user: true }
+        take: 1,
+        select: {
+          user: {
+            select: {
+              name: true,
+              email: true,
+            },
+          },
+        },
       },
       _count: {
-        select: { products: true, orders: true, customers: true }
-      }
-    }
+        select: { products: true, orders: true, customers: true },
+      },
+    },
   });
 
   if (!tenant) notFound();
 
   const owner = tenant.members[0]?.user;
-  const billing = await getTenantBillingInfo(tenant.id);
+  const billing = calculateBillingInfo(tenant.createdAt, tenant.subscription);
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">

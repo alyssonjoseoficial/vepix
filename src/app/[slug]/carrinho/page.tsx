@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getStorefrontTenantMeta } from "@/lib/tenant";
 import { StoreCartPage } from "@/components/store/cart-page";
 
 export default async function CartPage({
@@ -8,18 +9,30 @@ export default async function CartPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const tenant = await prisma.tenant.findUnique({ 
-    where: { slug },
-    include: { settings: true }
-  });
+  const tenant = await getStorefrontTenantMeta(slug);
   if (!tenant) notFound();
 
+  const settings = await prisma.storeSettings.findUnique({
+    where: { tenantId: tenant.id },
+    select: {
+      freeShippingMinAmount: true,
+    },
+  });
+
   const serializedTenant = {
-    ...tenant,
-    settings: tenant.settings ? {
-      ...tenant.settings,
-      freeShippingMinAmount: tenant.settings.freeShippingMinAmount ? Number(tenant.settings.freeShippingMinAmount) : null
-    } : null
+    id: tenant.id,
+    name: tenant.name,
+    slug: tenant.slug,
+    primaryColor: tenant.primaryColor,
+    secondaryColor: tenant.secondaryColor,
+    logoUrl: tenant.logoUrl,
+    settings: settings
+      ? {
+          freeShippingMinAmount: settings.freeShippingMinAmount
+            ? Number(settings.freeShippingMinAmount)
+            : null,
+        }
+      : null,
   };
 
   return <StoreCartPage slug={slug} store={serializedTenant} />;
