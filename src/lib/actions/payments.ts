@@ -1,14 +1,46 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { getLoggedCustomer } from "@/lib/customer-auth";
 import { MercadoPagoConfig, Payment } from "mercadopago";
 import { headers } from "next/headers";
 
+interface PaymentPayload {
+  isDirectPix?: boolean;
+  formData?: Record<string, unknown>;
+  additionalData?: unknown;
+}
+
+interface OrderCartInputItem {
+  productId: string;
+  quantity: number;
+}
+
+interface CheckoutOrderPayload {
+  customerName?: string;
+  customerEmail?: string;
+  customerPhone?: string;
+  shippingAddress?: string;
+  shippingZipCode?: string;
+  shippingState?: string;
+  shippingCity?: string;
+  shippingNeighborhood?: string;
+  shippingStreet?: string;
+  shippingComplement?: string;
+  shippingCost?: number | string;
+  couponId?: string;
+  cart?: OrderCartInputItem[];
+}
+
 export async function processPayment(
   storeSlug: string,
-  paymentData: any,
-  orderData: any
+  paymentData: PaymentPayload,
+  orderData: CheckoutOrderPayload | null
 ) {
+  if (!orderData || !Array.isArray(orderData.cart)) {
+    return { error: "Dados do pedido inválidos." };
+  }
+
   const tenant = await prisma.tenant.findUnique({
     where: { slug: storeSlug },
     select: {
@@ -24,9 +56,22 @@ export async function processPayment(
     return { error: "Loja não configurada para pagamentos." };
   }
 
+  // Segurança: somente clientes autenticados nesta loja podem finalizar compras
+  const loggedCustomer = await getLoggedCustomer(tenant.id);
+  if (!loggedCustomer) {
+    return {
+      error: "Você precisa entrar na sua conta para finalizar a compra.",
+      code: "AUTH_REQUIRED" as const,
+    };
+  }
+
+  const customerName = String(orderData.customerName || loggedCustomer.name).trim();
+  const customerEmail = loggedCustomer.email;
+  const customerPhone = String(orderData.customerPhone || loggedCustomer.phone || "").trim();
+
   const cartProductIds = Array.from(
-    new Set((orderData.cart || []).map((item: any) => String(item.productId)))
-  ) as string[];
+    new Set(orderData.cart.map((item) => String(item.productId)))
+  );
 
   const dbProducts = await prisma.product.findMany({
     where: {
@@ -49,7 +94,7 @@ export async function processPayment(
   try {
     // 1. Calcular o total do pedido localmente (segurança)
     const items = orderData.cart
-      .map((item: any) => {
+      .map((item) => {
         const product = productMap.get(item.productId);
         if (!product || product.stock < item.quantity) return null;
         return {
@@ -60,19 +105,19 @@ export async function processPayment(
           price: Number(product.price),
         };
       })
-      .filter(Boolean) as any[];
+      .filter((item): item is NonNullable<typeof item> => item !== null);
 
     if (!items.length) return { error: "Produtos indisponíveis." };
 
-    let total = items.reduce((sum: number, item: any) => sum + item.price * item.quantity, 0);
+    const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
     const shippingCost = orderData.shippingCost ? Number(orderData.shippingCost) : 0;
-    
+
     let discountAmount = 0;
-    let couponId = null;
+    let couponId: string | null = null;
 
     if (orderData.couponId) {
       const coupon = await prisma.coupon.findUnique({
-        where: { id: orderData.couponId, tenantId: tenant.id }
+        where: { id: orderData.couponId, tenantId: tenant.id },
       });
       if (coupon && coupon.active) {
         if (!coupon.expiresAt || new Date() <= coupon.expiresAt) {
@@ -97,73 +142,91 @@ export async function processPayment(
       idempotencyKey: Math.random().toString(36).substring(7),
     };
 
-    let mpBody: any;
-    
     const headersList = await headers();
     const host = headersList.get("host") || "localhost:3000";
-    const protocol = headersList.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
+    const protocol =
+      headersList.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || `${protocol}://${host}`;
-    
-    const notificationUrl = !appUrl.includes("localhost") 
-      ? `${appUrl}/api/webhooks/store-payment` 
+
+    const notificationUrl = !appUrl.includes("localhost")
+      ? `${appUrl}/api/webhooks/store-payment`
       : undefined;
 
-    if (paymentData.isDirectPix) {
-      mpBody = {
-        transaction_amount: Number(finalTotal.toFixed(2)),
-        description: `Pedido na loja ${tenant.name}`,
-        payment_method_id: 'pix',
-        payer: {
-          email: orderData.customerEmail,
-          first_name: orderData.customerName.split(" ")[0],
-          last_name: orderData.customerName.split(" ").slice(1).join(" ") || "Cliente",
-        },
-      };
-      if (notificationUrl) {
-        mpBody.notification_url = notificationUrl;
-      }
-    } else {
-      mpBody = {
-        ...paymentData.formData,
-        transaction_amount: Number(finalTotal.toFixed(2)),
-        description: `Pedido na loja ${tenant.name}`,
-      };
-      if (notificationUrl) {
-        mpBody.notification_url = notificationUrl;
-      }
-    }
+    const mpBody: Record<string, unknown> = paymentData.isDirectPix
+      ? {
+          transaction_amount: Number(finalTotal.toFixed(2)),
+          description: `Pedido na loja ${tenant.name}`,
+          payment_method_id: "pix",
+          payer: {
+            email: customerEmail,
+            first_name: customerName.split(" ")[0],
+            last_name: customerName.split(" ").slice(1).join(" ") || "Cliente",
+          },
+          ...(notificationUrl ? { notification_url: notificationUrl } : {}),
+        }
+      : {
+          ...(paymentData.formData || {}),
+          transaction_amount: Number(finalTotal.toFixed(2)),
+          description: `Pedido na loja ${tenant.name}`,
+          ...(notificationUrl ? { notification_url: notificationUrl } : {}),
+        };
 
     const mpResponse = await payment.create({
       body: mpBody,
       requestOptions,
     });
 
-    // 3. Criar Pedido no nosso Banco
+    // 3. Criar Pedido no nosso Banco vinculado à conta do cliente
     const orderStatus = mpResponse.status === "approved" ? "PAID" : "PENDING";
-    
+
     const order = await prisma.order.create({
       data: {
         tenantId: tenant.id,
-        customerName: orderData.customerName,
-        customerEmail: orderData.customerEmail,
-        customerPhone: orderData.customerPhone,
-        status: orderStatus as any,
-        shippingAddress: orderData.shippingAddress,
-        shippingZipCode: orderData.shippingZipCode,
-        shippingCost: orderData.shippingCost,
+        customerId: loggedCustomer.id,
+        customerName,
+        customerEmail,
+        customerPhone: customerPhone || null,
+        status: orderStatus,
+        shippingAddress: orderData.shippingAddress || null,
+        shippingZipCode: orderData.shippingZipCode || null,
+        shippingCost,
         paymentMethod: paymentData.isDirectPix ? "PIX" : "CARD",
         total: finalTotal,
-        couponId: couponId,
+        couponId,
         discountAmount: discountAmount > 0 ? discountAmount : null,
         trackingCode: mpResponse.id?.toString(),
         items: {
-          create: items.map((item: any) => ({
+          create: items.map((item) => ({
             productId: item.productId,
             productName: item.productName,
             quantity: item.quantity,
             unitPrice: item.unitPrice,
           })),
         },
+      },
+    });
+
+    // Salva/atualiza os dados e endereço na conta do cliente para agilizar compras futuras
+    const zipCodeClean = String(orderData.shippingZipCode || "").replace(/\D/g, "");
+    const streetClean = String(orderData.shippingStreet || "").trim();
+    const stateClean = String(orderData.shippingState || "").trim().toUpperCase().slice(0, 2);
+    const cityClean = String(orderData.shippingCity || "").trim();
+    const neighborhoodClean = String(orderData.shippingNeighborhood || "").trim();
+    const complementClean = String(orderData.shippingComplement || "").trim();
+
+    await prisma.customer.update({
+      where: { id: loggedCustomer.id },
+      data: {
+        name: customerName || loggedCustomer.name,
+        ...(customerPhone ? { phone: customerPhone } : {}),
+        ...(zipCodeClean ? { zipCode: zipCodeClean } : {}),
+        ...(stateClean ? { state: stateClean } : {}),
+        ...(cityClean ? { city: cityClean } : {}),
+        ...(neighborhoodClean ? { neighborhood: neighborhoodClean } : {}),
+        ...(streetClean ? { street: streetClean } : {}),
+        ...(orderData.shippingComplement !== undefined
+          ? { complement: complementClean || null }
+          : {}),
       },
     });
 
@@ -178,30 +241,30 @@ export async function processPayment(
     for (const item of items) {
       await prisma.product.update({
         where: { id: item.productId },
-        data: { stock: { decrement: item.quantity } }
+        data: { stock: { decrement: item.quantity } },
       });
     }
 
-    return { 
-      success: true, 
-      orderId: order.id, 
+    return {
+      success: true,
+      orderId: order.id,
       mpStatus: mpResponse.status,
       ticketUrl: mpResponse.point_of_interaction?.transaction_data?.ticket_url,
       qrCodeBase64: mpResponse.point_of_interaction?.transaction_data?.qr_code_base64,
       qrCode: mpResponse.point_of_interaction?.transaction_data?.qr_code,
     };
-
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Erro MP:", error);
     let errorMessage = "Erro ao processar o pagamento com o Mercado Pago.";
-    if (error && error.message) {
-      errorMessage = error.message;
-    }
-    // Para depuração
-    if (error && error.cause) {
-      const cause = error.cause as any;
-      if (cause.length > 0 && cause[0].message) {
-         errorMessage = `Erro MP: ${cause[0].message}`;
+    if (error && typeof error === "object") {
+      if ("message" in error && typeof error.message === "string") {
+        errorMessage = error.message;
+      }
+      if ("cause" in error && Array.isArray(error.cause) && error.cause.length > 0) {
+        const firstCause = error.cause[0] as { message?: string };
+        if (firstCause?.message) {
+          errorMessage = `Erro MP: ${firstCause.message}`;
+        }
       }
     }
     return { error: errorMessage };

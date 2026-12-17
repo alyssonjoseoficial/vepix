@@ -298,10 +298,18 @@ model Customer {
   name         String
   email        String
   phone        String?
+  document     String?
+  zipCode      String?
+  state        String?
+  city         String?
+  neighborhood String?
+  street       String?
+  complement   String?
   passwordHash String?
   orders       Order[]
   tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
 
   @@unique([tenantId, email])
 }

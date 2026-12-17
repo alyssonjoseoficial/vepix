@@ -1,7 +1,10 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getStorefrontTenantMeta } from "@/lib/tenant";
+import { getLoggedCustomer } from "@/lib/customer-auth";
 import { StoreCheckoutPage } from "@/components/store/checkout-page";
+
+export const dynamic = "force-dynamic";
 
 export default async function CheckoutPage({
   params,
@@ -12,16 +15,19 @@ export default async function CheckoutPage({
   const tenant = await getStorefrontTenantMeta(slug);
   if (!tenant) notFound();
 
-  const settings = await prisma.storeSettings.findUnique({
-    where: { tenantId: tenant.id },
-    select: {
-      pixKey: true,
-      mpPublicKey: true,
-      freeShippingMinAmount: true,
-      contactEmail: true,
-      contactPhone: true,
-    },
-  });
+  const [settings, customer] = await Promise.all([
+    prisma.storeSettings.findUnique({
+      where: { tenantId: tenant.id },
+      select: {
+        pixKey: true,
+        mpPublicKey: true,
+        freeShippingMinAmount: true,
+        contactEmail: true,
+        contactPhone: true,
+      },
+    }),
+    getLoggedCustomer(tenant.id),
+  ]);
 
   // Nunca envia mpAccessToken nem banners Base64 para o Client Component
   const serializedTenant = {
@@ -49,6 +55,7 @@ export default async function CheckoutPage({
       slug={slug}
       store={serializedTenant}
       pixKey={settings?.pixKey}
+      initialCustomer={customer}
     />
   );
 }

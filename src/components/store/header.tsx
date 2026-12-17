@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Search, Sparkles } from "lucide-react";
 import { HeaderCartButton } from "./header-cart-button";
+import { HeaderCustomerButton } from "./header-customer-button";
 import { StoreSwitcherLink } from "@/components/pwa/store-switcher-link";
 
 export function StoreHeader({
@@ -91,6 +92,8 @@ export function StoreHeader({
           )}
 
           <StoreSwitcherLink />
+
+          <HeaderCustomerButton storeSlug={store.slug} />
 
           <HeaderCartButton storeSlug={store.slug} />
         </div>

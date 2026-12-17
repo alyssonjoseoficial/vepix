@@ -2,7 +2,9 @@
 
 import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import type { OrderStatus } from "@/generated/prisma/enums";
 import { requireTenantAccess } from "@/lib/tenant";
+import { getLoggedCustomer } from "@/lib/customer-auth";
 import { slugify } from "@/lib/utils";
 import { generateProductDescription } from "@/lib/ai";
 import { convertBufferToWebpDataUri } from "@/lib/image-server";
@@ -324,6 +326,15 @@ export async function createOrder(formData: FormData, tenantSlug: string) {
   });
   if (!tenant) return { error: "Loja não encontrada." };
 
+  const loggedCustomer = await getLoggedCustomer(tenant.id);
+  if (!loggedCustomer) {
+    return { error: "Você precisa estar logado para finalizar a compra." };
+  }
+
+  const finalCustomerName = customerName || loggedCustomer.name;
+  const finalCustomerEmail = loggedCustomer.email;
+  const finalCustomerPhone = customerPhone || loggedCustomer.phone || "";
+
   const productIds = Array.from(new Set(cart.map((c) => c.productId)));
   const dbProducts = await prisma.product.findMany({
     where: { tenantId: tenant.id, active: true, id: { in: productIds } },
@@ -360,28 +371,28 @@ export async function createOrder(formData: FormData, tenantSlug: string) {
   estimatedDeliveryDate.setDate(estimatedDeliveryDate.getDate() + 10); // 10 dias de previsão
 
   const order = await prisma.$transaction(async (tx) => {
-    let customer = await tx.customer.findUnique({
-      where: { tenantId_email: { tenantId: tenant.id, email: customerEmail } },
+    const zipCodeClean = shippingZipCode.replace(/\D/g, "");
+    await tx.customer.update({
+      where: { id: loggedCustomer.id },
+      data: {
+        name: finalCustomerName,
+        ...(finalCustomerPhone ? { phone: finalCustomerPhone } : {}),
+        ...(zipCodeClean ? { zipCode: zipCodeClean } : {}),
+        ...(shippingState ? { state: shippingState.toUpperCase().slice(0, 2) } : {}),
+        ...(shippingCity ? { city: shippingCity } : {}),
+        ...(shippingNeighborhood ? { neighborhood: shippingNeighborhood } : {}),
+        ...(shippingAddressStreet ? { street: shippingAddressStreet } : {}),
+        complement: shippingComplement || null,
+      },
     });
-
-    if (!customer) {
-      customer = await tx.customer.create({
-        data: {
-          tenantId: tenant.id,
-          name: customerName,
-          email: customerEmail,
-          phone: customerPhone || null,
-        },
-      });
-    }
 
     const newOrder = await tx.order.create({
       data: {
         tenantId: tenant.id,
-        customerId: customer.id,
-        customerName,
-        customerEmail,
-        customerPhone: customerPhone || null,
+        customerId: loggedCustomer.id,
+        customerName: finalCustomerName,
+        customerEmail: finalCustomerEmail,
+        customerPhone: finalCustomerPhone || null,
         paymentMethod,
         shippingAddress,
         shippingZipCode,
@@ -416,7 +427,7 @@ export async function createOrder(formData: FormData, tenantSlug: string) {
 export async function updateOrderShipping(formData: FormData) {
   const { tenant } = await requireTenantAccess();
   const orderId = String(formData.get("orderId") ?? "");
-  const status = String(formData.get("status") ?? "PENDING") as any;
+  const status = String(formData.get("status") ?? "PENDING") as OrderStatus;
   const trackingCode = String(formData.get("trackingCode") ?? "").trim();
   const estimatedDeliveryRaw = String(formData.get("estimatedDelivery") ?? "");
   
