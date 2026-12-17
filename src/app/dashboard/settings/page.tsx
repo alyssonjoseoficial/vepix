@@ -22,6 +22,9 @@ export default async function SettingsPage() {
       document: true,
       address: true,
       freeShippingMinAmount: true,
+      heroBannerMode: true,
+      heroBannerUrls: true,
+      heroBannerLink: true,
       banner1Tag: true,
       banner1Title: true,
       banner1Subtitle: true,
@@ -186,13 +189,24 @@ export default async function SettingsPage() {
             </div>
           </div>
 
-          <BannerSettingsFields 
-            settings={settings ? {
-              ...settings,
-              freeShippingMinAmount: settings.freeShippingMinAmount ? Number(settings.freeShippingMinAmount) : null,
+          <BannerSettingsFields
+            settings={{
+              heroBannerMode: settings?.heroBannerMode ?? "DEFAULT",
+              heroBannerUrls: Array.isArray(settings?.heroBannerUrls) ? settings.heroBannerUrls : [],
+              heroBannerLink: settings?.heroBannerLink ?? null,
+              banner1Mode: settings?.banner1Mode ?? "DYNAMIC",
+              banner1Tag: settings?.banner1Tag ?? null,
+              banner1Color: settings?.banner1Color ?? null,
+              banner1Title: settings?.banner1Title ?? null,
+              banner1Subtitle: settings?.banner1Subtitle ?? null,
               banner1ImageUrl: tenant.banner1ImageUrl,
+              banner2Mode: settings?.banner2Mode ?? "DYNAMIC",
+              banner2Tag: settings?.banner2Tag ?? null,
+              banner2Color: settings?.banner2Color ?? null,
+              banner2Title: settings?.banner2Title ?? null,
+              banner2Subtitle: settings?.banner2Subtitle ?? null,
               banner2ImageUrl: tenant.banner2ImageUrl,
-            } : null} 
+            }}
           />
           <SubmitButton />
         </form>

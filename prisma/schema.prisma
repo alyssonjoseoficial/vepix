@@ -230,6 +230,9 @@ model StoreSettings {
   customOrderWhatsapp String?
   document     String?
   address      String? @db.Text
+  heroBannerMode     String? @default("DEFAULT")
+  heroBannerUrls     Json?
+  heroBannerLink     String?
   banner1Tag       String? @default("CUPONS")
   banner1Title     String? @default("Frete Grátis")
   banner1Subtitle  String? @default("Confira condições")

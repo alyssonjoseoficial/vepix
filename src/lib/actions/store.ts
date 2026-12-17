@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireTenantAccess } from "@/lib/tenant";
 import { slugify } from "@/lib/utils";
@@ -169,6 +169,13 @@ export async function updateStoreSettings(formData: FormData): Promise<void> {
     });
   }
 
+  const heroBannerUrls = formData
+    .getAll("heroBannerUrls")
+    .map(String)
+    .map((u) => u.trim())
+    .filter(Boolean)
+    .slice(0, 5);
+
   const banner1File = formData.get("banner1Image") as File | null;
   let newBanner1ImageUrl: string | undefined;
   if (banner1File && banner1File.size > 0) {
@@ -204,6 +211,9 @@ export async function updateStoreSettings(formData: FormData): Promise<void> {
     freeShippingMinAmount: formData.get("freeShippingMinAmount")
       ? parseFloat(String(formData.get("freeShippingMinAmount")))
       : null,
+    heroBannerMode: String(formData.get("heroBannerMode") ?? "DEFAULT"),
+    heroBannerUrls,
+    heroBannerLink: String(formData.get("heroBannerLink") ?? "").trim() || null,
     banner1Tag: String(formData.get("banner1Tag") ?? "CUPONS"),
     banner1Title: String(formData.get("banner1Title") ?? "Frete Grátis"),
     banner1Subtitle: String(formData.get("banner1Subtitle") ?? "Confira condições"),
@@ -244,7 +254,7 @@ export async function updateStoreSettings(formData: FormData): Promise<void> {
   revalidatePath("/dashboard/settings");
   revalidatePath("/dashboard");
   revalidatePath(`/${tenant.slug}`);
-  revalidateTag(`store-${tenant.slug}`, "max");
+  updateTag(`store-${tenant.slug}`);
 }
 
 export async function aiGenerateDescription(formData: FormData) {

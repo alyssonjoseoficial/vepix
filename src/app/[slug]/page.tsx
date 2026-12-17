@@ -6,6 +6,7 @@ import { StoreHeader } from "@/components/store/header";
 import { ProductCard } from "@/components/store/product-card";
 import { CartProvider } from "@/components/store/cart-context";
 import { MegaOfferCarousel } from "@/components/store/mega-offer-carousel";
+import { CustomHeroCarousel } from "@/components/store/custom-hero-carousel";
 import { ActionableBanners } from "@/components/store/actionable-banners";
 import { InstallPwaBanner } from "@/components/pwa/install-pwa-banner";
 import { buildWhatsappUrl } from "@/lib/whatsapp";
@@ -75,6 +76,9 @@ export default async function StorePage({
         prisma.storeSettings.findUnique({
           where: { tenantId },
           select: {
+            heroBannerMode: true,
+            heroBannerUrls: true,
+            heroBannerLink: true,
             banner1Tag: true,
             banner1Title: true,
             banner1Subtitle: true,
@@ -116,6 +120,9 @@ export default async function StorePage({
         settings: settings
           ? {
               ...settings,
+              heroBannerUrls: Array.isArray(settings.heroBannerUrls)
+                ? settings.heroBannerUrls.map(String).filter(Boolean)
+                : [],
               freeShippingMinAmount: settings.freeShippingMinAmount
                 ? Number(settings.freeShippingMinAmount)
                 : null,
@@ -223,13 +230,23 @@ export default async function StorePage({
         {!selectedCategoryId && !isSearching && !isFreeShipping && (
           <section className="mx-auto max-w-7xl px-3 pt-4 sm:px-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <MegaOfferCarousel
-                products={megaOffers}
-                tenantName={meta.name}
-                primaryColor={meta.primaryColor}
-                secondaryColor={meta.secondaryColor || undefined}
-                storeSlug={meta.slug}
-              />
+              {catalog.settings?.heroBannerMode === "CUSTOM" &&
+              catalog.settings.heroBannerUrls.length > 0 ? (
+                <CustomHeroCarousel
+                  images={catalog.settings.heroBannerUrls}
+                  tenantName={meta.name}
+                  storeSlug={meta.slug}
+                  link={catalog.settings.heroBannerLink}
+                />
+              ) : (
+                <MegaOfferCarousel
+                  products={megaOffers}
+                  tenantName={meta.name}
+                  primaryColor={meta.primaryColor}
+                  secondaryColor={meta.secondaryColor || undefined}
+                  storeSlug={meta.slug}
+                />
+              )}
               <ActionableBanners settings={publicSettings} storeSlug={meta.slug} />
             </div>
           </section>
