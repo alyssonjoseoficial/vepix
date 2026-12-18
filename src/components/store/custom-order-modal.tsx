@@ -1,15 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { createCustomOrderRequest } from "@/lib/actions/custom-orders";
+import { CustomerAuthCard } from "@/components/store/customer-auth-card";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
-import { MessageCircle, X, CheckCircle2 } from "lucide-react";
+import { MessageCircle, X, CheckCircle2, ShieldCheck, ExternalLink } from "lucide-react";
 
 interface CustomOrderModalProps {
   isOpen: boolean;
   onClose: () => void;
   storeSlug: string;
+  storeName?: string;
   primaryColor: string;
   defaultCustomer?: {
     name?: string | null;
@@ -28,11 +31,14 @@ export function CustomOrderModal({
   isOpen,
   onClose,
   storeSlug,
+  storeName = "a loja",
   primaryColor,
   defaultCustomer,
   onCreated,
   product,
 }: CustomOrderModalProps) {
+  const [checkingAuth, setCheckingAuth] = useState(!defaultCustomer);
+  const [isAuthenticated, setIsAuthenticated] = useState(Boolean(defaultCustomer));
   const [customerName, setCustomerName] = useState(defaultCustomer?.name || "");
   const [customerPhone, setCustomerPhone] = useState(defaultCustomer?.phone || "");
   const [productName, setProductName] = useState(product?.name || "");
@@ -41,7 +47,31 @@ export function CustomOrderModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successUrl, setSuccessUrl] = useState<string | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || defaultCustomer) return;
+    let cancelled = false;
+    fetch(`/api/public/${storeSlug}/me`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { customer: null }))
+      .then((data) => {
+        if (cancelled) return;
+        if (data?.customer) {
+          setIsAuthenticated(true);
+          if (data.customer.name) setCustomerName(data.customer.name);
+        } else {
+          setIsAuthenticated(false);
+        }
+        setCheckingAuth(false);
+      })
+      .catch(() => {
+        if (!cancelled) setCheckingAuth(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, storeSlug, defaultCustomer]);
 
   if (!isOpen) return null;
 
@@ -63,12 +93,16 @@ export function CustomOrderModal({
     setLoading(false);
 
     if (res.error) {
+      if ("code" in res && res.code === "AUTH_REQUIRED") {
+        setIsAuthenticated(false);
+      }
       setError(res.error);
       return;
     }
 
     setSubmitted(true);
     setSuccessUrl(res.whatsappUrl || null);
+    setCreatedId(res.requestId || null);
     onCreated?.();
 
     if (res.whatsappUrl) {
@@ -85,12 +119,12 @@ export function CustomOrderModal({
               className="flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-sm"
               style={{ backgroundColor: primaryColor }}
             >
-              <MessageCircle className="h-5 w-5" />
+              <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
               <h3 className="text-lg font-bold text-slate-900">Solicitar Encomenda</h3>
               <p className="text-xs text-slate-500">
-                Seu pedido fica registrado e abre direto no WhatsApp da loja
+                Orçamento e pagamento seguro direto na sua conta
               </p>
             </div>
           </div>
@@ -103,23 +137,55 @@ export function CustomOrderModal({
           </button>
         </div>
 
-        {submitted ? (
-          <div className="py-8 text-center space-y-4">
+        {checkingAuth ? (
+          <div className="py-12 text-center text-sm text-slate-500 animate-pulse">
+            Verificando sua conta...
+          </div>
+        ) : !isAuthenticated ? (
+          <div className="mt-4">
+            <p className="mb-3 rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+              <strong>Segurança garantida:</strong> entre ou crie sua conta para registrar sua encomenda, acompanhar o orçamento e pagar com segurança dentro da loja.
+            </p>
+            <CustomerAuthCard
+              storeSlug={storeSlug}
+              storeName={storeName}
+              primaryColor={primaryColor}
+              onAuthenticated={(c) => {
+                setIsAuthenticated(true);
+                setCustomerName(c.name || "");
+                setCustomerPhone(c.phone || "");
+                setError(null);
+              }}
+            />
+          </div>
+        ) : submitted ? (
+          <div className="py-6 text-center space-y-4">
             <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-500" />
             <h4 className="text-xl font-bold text-slate-900">Encomenda registrada!</h4>
             <p className="text-sm text-slate-600">
-              Caso o WhatsApp não tenha aberto automaticamente, clique no botão abaixo para enviar os detalhes à loja.
+              Alinhe os detalhes pelo WhatsApp com a loja. Assim que o lojista enviar o orçamento oficial, você receberá o link para aprovar e pagar com segurança na sua conta.
             </p>
             <div className="flex flex-col gap-2.5 pt-2">
+              {createdId && (
+                <Link
+                  href={`/${storeSlug}/encomenda/${createdId}`}
+                  onClick={onClose}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold text-white shadow-md transition hover:opacity-90"
+                  style={{ backgroundColor: primaryColor }}
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  Acompanhar Minha Encomenda
+                </Link>
+              )}
               {successUrl && (
                 <a
                   href={successUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#25d366] text-sm font-bold text-white shadow-md hover:bg-[#1fb857] transition"
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#25d366] text-sm font-bold text-white shadow-md hover:bg-[#1fb857] transition"
                 >
                   <MessageCircle className="h-5 w-5" />
-                  Abrir WhatsApp da Loja
+                  Alinhar Detalhes no WhatsApp
                 </a>
               )}
               <Button type="button" variant="outline" onClick={onClose} className="w-full">
@@ -142,7 +208,7 @@ export function CustomOrderModal({
                   value={productName}
                   onChange={(e) => setProductName(e.target.value)}
                   required
-                  placeholder="Ex: Bolo de chocolate 2kg, Camiseta personalizada..."
+                  placeholder="Ex: Peça 3D personalizada, Bolo 2kg, Camiseta sob medida..."
                 />
               </div>
             )}
@@ -206,7 +272,7 @@ export function CustomOrderModal({
               style={{ backgroundColor: "#25d366" }}
             >
               <MessageCircle className="h-5 w-5" />
-              {loading ? "Enviando..." : "Enviar Encomenda no WhatsApp"}
+              {loading ? "Registrando..." : "Registrar Encomenda e Abrir WhatsApp"}
             </Button>
           </form>
         )}

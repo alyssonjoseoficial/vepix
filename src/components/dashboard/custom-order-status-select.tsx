@@ -4,7 +4,9 @@ import { useState } from "react";
 import { updateCustomOrderStatus, type CustomOrderStatusType } from "@/lib/actions/custom-orders";
 
 const STATUS_OPTIONS: { value: CustomOrderStatusType; label: string }[] = [
-  { value: "NEW", label: "Nova" },
+  { value: "NEW", label: "Nova (Aguard. Orçamento)" },
+  { value: "QUOTED", label: "Orçamento Enviado" },
+  { value: "PAID", label: "Paga" },
   { value: "IN_PROGRESS", label: "Em Produção" },
   { value: "COMPLETED", label: "Concluída" },
   { value: "CANCELED", label: "Cancelada" },

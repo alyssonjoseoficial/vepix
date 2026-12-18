@@ -192,6 +192,7 @@ export function CustomOrdersCatalogClient({
           isOpen={true}
           onClose={() => setSelectedProduct(null)}
           storeSlug={storeSlug}
+          storeName={storeName}
           primaryColor={primaryColor}
           defaultCustomer={loggedCustomer}
           product={{
@@ -208,6 +209,7 @@ export function CustomOrdersCatalogClient({
           isOpen={true}
           onClose={() => setIsFreeformOpen(false)}
           storeSlug={storeSlug}
+          storeName={storeName}
           primaryColor={primaryColor}
           defaultCustomer={loggedCustomer}
         />

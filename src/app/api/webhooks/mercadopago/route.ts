@@ -23,6 +23,7 @@ export async function POST(req: NextRequest) {
     try {
       await prisma.platformNotification.create({
         data: {
+          link: "/admin/finance",
           message: `📡 Webhook SaaS Recebido! ID: ${dataId}, Type: ${type}, Action: ${action}`,
         }
       });
@@ -87,6 +88,7 @@ export async function POST(req: NextRequest) {
         await prisma.platformNotification.create({
           data: {
             tenantId,
+            link: "/dashboard/billing",
             message: `🎉 Assinatura SaaS Confirmada! Seu plano foi ativado com sucesso.`,
           }
         });

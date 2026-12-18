@@ -469,6 +469,7 @@ export async function upgradeSubscription(newPlanId: string) {
     await tx.platformNotification.create({
       data: {
         tenantId: tenant.id,
+        link: "/dashboard/billing",
         message: `A loja **${tenant.name}** fez upgrade automático para o plano **${plan.name}** após atingir o limite de produtos.`,
       },
     });

@@ -64,6 +64,8 @@ enum TicketPriority {
 
 enum CustomOrderStatus {
   NEW
+  QUOTED
+  PAID
   IN_PROGRESS
   COMPLETED
   CANCELED
@@ -335,6 +337,7 @@ model Order {
   trackingCode      String?
   estimatedDelivery DateTime?
   items             OrderItem[]
+  customOrder       CustomOrderRequest?
   tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   customer      Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
   coupon        Coupon?       @relation(fields: [couponId], references: [id], onDelete: SetNull)
@@ -347,19 +350,20 @@ model Order {
 }
 
 model OrderItem {
-  id          String  @id @default(cuid())
+  id          String   @id @default(cuid())
   orderId     String
-  productId   String
+  productId   String?
   productName String
   quantity    Int
-  unitPrice   Decimal @db.Decimal(10, 2)
-  order       Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product     Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  unitPrice   Decimal  @db.Decimal(10, 2)
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
 }
 
 model PlatformNotification {
   id        String   @id @default(cuid())
   message   String   @db.Text
+  link      String?
   read      Boolean  @default(false)
   tenantId  String?
   createdAt DateTime @default(now())
@@ -433,25 +437,31 @@ model Review {
 }
 
 model CustomOrderRequest {
-  id             String            @id @default(cuid())
-  tenantId       String
-  customerId     String?
-  customerEmail  String?
-  productId      String?
-  categoryId     String?
-  productName    String
-  customerName   String
-  customerPhone  String
-  quantity       Int               @default(1)
-  notes          String?           @db.Text
-  whatsappTarget String?
-  status         CustomOrderStatus @default(NEW)
-  tenant         Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  customer       Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  product        Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
-  category       Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
+  id                String            @id @default(cuid())
+  tenantId          String
+  customerId        String?
+  customerEmail     String?
+  productId         String?
+  categoryId        String?
+  orderId           String?           @unique
+  productName       String
+  customerName      String
+  customerPhone     String
+  quantity          Int               @default(1)
+  notes             String?           @db.Text
+  quotedPrice       Decimal?          @db.Decimal(10, 2)
+  shippingCost      Decimal?          @db.Decimal(10, 2)
+  estimatedDelivery String?
+  sellerNotes       String?           @db.Text
+  whatsappTarget    String?
+  status            CustomOrderStatus @default(NEW)
+  tenant            Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer          Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  product           Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
+  category          Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  order             Order?            @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
 
   @@index([tenantId, status])
   @@index([tenantId, createdAt])

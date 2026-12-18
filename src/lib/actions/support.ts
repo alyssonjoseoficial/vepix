@@ -53,6 +53,7 @@ export async function createTicket(formData: FormData) {
     await prisma.platformNotification.create({
       data: {
         message: `Novo chamado aberto: ${subject}`,
+        link: `/admin/support/${ticket.id}`,
         tenantId: null,
       }
     });
@@ -122,6 +123,7 @@ export async function addTicketMessage(ticketId: string, message: string, isFrom
       await prisma.platformNotification.create({
         data: {
           message: `Nova resposta do Suporte no chamado: ${ticket.subject}`,
+          link: `/dashboard/support/${ticket.id}`,
           tenantId: ticket.tenantId,
         }
       });
@@ -129,6 +131,7 @@ export async function addTicketMessage(ticketId: string, message: string, isFrom
       await prisma.platformNotification.create({
         data: {
           message: `Nova mensagem da loja ${ticket.tenant.name} no chamado: ${ticket.subject}`,
+          link: `/admin/support/${ticket.id}`,
           tenantId: null,
         }
       });

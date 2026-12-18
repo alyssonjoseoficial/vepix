@@ -58,6 +58,10 @@ export default async function CustomerAccountPage({
             quantity: true,
             notes: true,
             status: true,
+            quotedPrice: true,
+            shippingCost: true,
+            estimatedDelivery: true,
+            orderId: true,
             createdAt: true,
           },
         })
@@ -97,6 +101,10 @@ export default async function CustomerAccountPage({
             quantity: co.quantity,
             notes: co.notes,
             status: co.status,
+            quotedPrice: co.quotedPrice ? Number(co.quotedPrice) : null,
+            shippingCost: co.shippingCost ? Number(co.shippingCost) : null,
+            estimatedDelivery: co.estimatedDelivery,
+            orderId: co.orderId,
             createdAt: co.createdAt.toISOString(),
           }))}
         />

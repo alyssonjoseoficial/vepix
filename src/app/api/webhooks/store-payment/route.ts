@@ -56,9 +56,14 @@ export async function POST(req: NextRequest) {
           where: { id: order.id },
           data: { status: "PAID" }
         }),
+        prisma.customOrderRequest.updateMany({
+          where: { orderId: order.id },
+          data: { status: "PAID" }
+        }),
         prisma.platformNotification.create({
           data: {
             tenantId: tenant.id,
+            link: `/dashboard/orders/${order.id}`,
             message: `💰 Pagamento Aprovado! O pedido #${order.id.slice(-8)} de ${order.customerName} acabou de ser pago.`,
           }
         })
