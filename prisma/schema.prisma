@@ -337,7 +337,7 @@ model Order {
   trackingCode      String?
   estimatedDelivery DateTime?
   items             OrderItem[]
-  customOrder       CustomOrderRequest?
+  customOrders      CustomOrderRequest[]
   tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   customer      Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
   coupon        Coupon?       @relation(fields: [couponId], references: [id], onDelete: SetNull)
@@ -443,7 +443,7 @@ model CustomOrderRequest {
   customerEmail     String?
   productId         String?
   categoryId        String?
-  orderId           String?           @unique
+  orderId           String?
   productName       String
   customerName      String
   customerPhone     String
@@ -467,4 +467,5 @@ model CustomOrderRequest {
   @@index([tenantId, createdAt])
   @@index([tenantId, customerId])
   @@index([tenantId, customerEmail])
+  @@index([orderId])
 }
