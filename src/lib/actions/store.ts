@@ -206,6 +206,7 @@ export async function updateStoreSettings(formData: FormData): Promise<void> {
     mpPublicKey: String(formData.get("mpPublicKey") ?? ""),
     contactEmail: String(formData.get("contactEmail") ?? ""),
     contactPhone: String(formData.get("contactPhone") ?? ""),
+    enableCustomOrders: formData.get("enableCustomOrders") === "on",
     whatsappNumber: String(formData.get("whatsappNumber") ?? "").trim() || null,
     customOrderWhatsapp: String(formData.get("customOrderWhatsapp") ?? "").trim() || null,
     document: String(formData.get("document") ?? ""),
@@ -254,8 +255,12 @@ export async function updateStoreSettings(formData: FormData): Promise<void> {
   });
 
   revalidatePath("/dashboard/settings");
+  revalidatePath("/dashboard/custom-orders");
+  revalidatePath("/dashboard/categories");
   revalidatePath("/dashboard");
   revalidatePath(`/${tenant.slug}`);
+  revalidatePath(`/${tenant.slug}/encomendas`);
+  revalidatePath(`/${tenant.slug}/conta`);
   updateTag(`store-${tenant.slug}`);
 }
 

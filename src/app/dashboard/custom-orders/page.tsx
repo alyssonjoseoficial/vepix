@@ -5,8 +5,12 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { buildWhatsappUrl } from "@/lib/whatsapp";
 import { CustomOrderStatusSelect } from "@/components/dashboard/custom-order-status-select";
-import { deleteCustomOrderRequest, type CustomOrderStatusType } from "@/lib/actions/custom-orders";
-import { MessageCircle, PackageCheck, Clock, Sparkles, AlertTriangle, Trash2 } from "lucide-react";
+import {
+  deleteCustomOrderRequest,
+  toggleCustomOrdersModule,
+  type CustomOrderStatusType,
+} from "@/lib/actions/custom-orders";
+import { MessageCircle, PackageCheck, Clock, Sparkles, AlertTriangle, Trash2, Power } from "lucide-react";
 
 const STATUS_BADGES: Record<CustomOrderStatusType, { label: string; className: string }> = {
   NEW: { label: "Nova", className: "bg-blue-50 text-blue-700 border-blue-200" },
@@ -39,7 +43,12 @@ export default async function DashboardCustomOrdersPage({
     }),
     prisma.storeSettings.findUnique({
       where: { tenantId: tenant.id },
-      select: { whatsappNumber: true, customOrderWhatsapp: true, contactPhone: true },
+      select: {
+        enableCustomOrders: true,
+        whatsappNumber: true,
+        customOrderWhatsapp: true,
+        contactPhone: true,
+      },
     }),
     prisma.customOrderRequest.groupBy({
       by: ["status"],
@@ -57,6 +66,7 @@ export default async function DashboardCustomOrdersPage({
   const inProgressCount = countByStatus.get("IN_PROGRESS") ?? 0;
   const completedCount = countByStatus.get("COMPLETED") ?? 0;
 
+  const moduleEnabled = Boolean(settings?.enableCustomOrders);
   const activeWhatsapp =
     settings?.customOrderWhatsapp || settings?.whatsappNumber || settings?.contactPhone;
 
@@ -64,27 +74,68 @@ export default async function DashboardCustomOrdersPage({
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">Encomendas</h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">Encomendas</h1>
+            <span
+              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                moduleEnabled
+                  ? "bg-emerald-100 text-emerald-800"
+                  : "bg-slate-200 text-slate-600"
+              }`}
+            >
+              {moduleEnabled ? "Módulo Ativo" : "Módulo Desativado"}
+            </span>
+          </div>
           <p className="text-sm text-slate-500 mt-1">
             Gerencie solicitações de produtos sob encomenda recebidas pela vitrine.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <form
+            action={async () => {
+              "use server";
+              await toggleCustomOrdersModule(!moduleEnabled);
+            }}
+          >
+            <Button
+              type="submit"
+              size="sm"
+              variant={moduleEnabled ? "outline" : "default"}
+              className={`gap-1.5 ${
+                moduleEnabled
+                  ? "border-red-200 text-red-600 hover:bg-red-50"
+                  : "bg-emerald-600 hover:bg-emerald-700 text-white"
+              }`}
+            >
+              <Power className="h-4 w-4" />
+              {moduleEnabled ? "Desativar Encomendas" : "Ativar Módulo de Encomendas"}
+            </Button>
+          </form>
           <Link href="/dashboard/categories">
             <Button variant="outline" size="sm">
               Categorias de Encomenda ({customCategoriesCount})
             </Button>
           </Link>
-          <Link href={`/${tenant.slug}/encomendas`} target="_blank">
-            <Button size="sm" className="gap-1.5">
-              <Sparkles className="h-4 w-4" />
-              Ver página de Encomendas
-            </Button>
-          </Link>
+          {moduleEnabled && (
+            <Link href={`/${tenant.slug}/encomendas`} target="_blank">
+              <Button size="sm" className="gap-1.5">
+                <Sparkles className="h-4 w-4" />
+                Ver página de Encomendas
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
 
-      {!activeWhatsapp && (
+      {!moduleEnabled && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+          <div>
+            <strong>Módulo de Encomendas desativado nesta loja.</strong> Sua vitrine está operando apenas com vendas automáticas (sem aba de Encomendas e sem botões de WhatsApp). Ative acima quando quiser aceitar pedidos sob encomenda.
+          </div>
+        </div>
+      )}
+
+      {moduleEnabled && !activeWhatsapp && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />

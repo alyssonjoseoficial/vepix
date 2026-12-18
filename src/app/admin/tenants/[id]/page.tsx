@@ -31,6 +31,7 @@ export default async function AdminTenantDetailPage({
             address: true,
             contactEmail: true,
             contactPhone: true,
+            enableCustomOrders: true,
             whatsappNumber: true,
             customOrderWhatsapp: true,
           },

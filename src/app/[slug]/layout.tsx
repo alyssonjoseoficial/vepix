@@ -3,7 +3,6 @@ import { calculateBillingInfo } from "@/lib/billing";
 import { getStorefrontTenantMeta } from "@/lib/tenant";
 import { notFound } from "next/navigation";
 import { StoreBlocked } from "@/components/store/store-blocked";
-import { FloatingStoreWhatsapp } from "@/components/store/floating-store-whatsapp";
 import { StoreVisitTracker } from "@/components/pwa/store-visit-tracker";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
@@ -73,10 +72,6 @@ export default async function StoreLayout({
         />
       </Suspense>
       {children}
-      <FloatingStoreWhatsapp
-        storeName={tenant.name}
-        whatsappNumber={tenant.whatsappNumber}
-      />
     </>
   );
 }

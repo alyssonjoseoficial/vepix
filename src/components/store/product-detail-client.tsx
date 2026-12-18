@@ -6,15 +6,12 @@ import { useCart } from "@/components/store/cart-context";
 import { Button } from "@/components/ui/button";
 import { ShoppingCart, Truck, MapPin, MessageCircle, Sparkles } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
-import { buildWhatsappUrl } from "@/lib/whatsapp";
 import { CustomOrderModal } from "./custom-order-modal";
 
 export function ProductDetailClient({
   product,
   primaryColor,
   storeSlug,
-  storeName,
-  whatsappNumber,
 }: {
   product: {
     id: string;
@@ -28,8 +25,6 @@ export function ProductDetailClient({
   };
   primaryColor: string;
   storeSlug: string;
-  storeName?: string;
-  whatsappNumber?: string | null;
 }) {
   const { addItem } = useCart();
   const router = useRouter();
@@ -38,11 +33,6 @@ export function ProductDetailClient({
   const [shippingResult, setShippingResult] = useState<{ pac: string; sedex: string } | null>(null);
   const [isCalculating, setIsCalculating] = useState(false);
   const [isCustomOrderOpen, setIsCustomOrderOpen] = useState(false);
-
-  const doubtWhatsappUrl = buildWhatsappUrl(
-    whatsappNumber,
-    `Olá${storeName ? `, ${storeName}` : ""}! Tenho uma dúvida sobre o produto *${product.name}* (${formatCurrency(product.price)}).`
-  );
 
   function handleAdd() {
     if (product.stock <= 0) return;
@@ -179,18 +169,6 @@ export function ProductDetailClient({
               {product.stock > 0 ? "Adicionar ao carrinho" : "Esgotado"}
             </Button>
           </>
-        )}
-
-        {doubtWhatsappUrl && !product.isCustomOrder && (
-          <a
-            href={doubtWhatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-sm font-bold text-emerald-700 hover:bg-emerald-100 transition"
-          >
-            <MessageCircle className="h-4 w-4" />
-            Dúvidas no WhatsApp
-          </a>
         )}
       </div>
 

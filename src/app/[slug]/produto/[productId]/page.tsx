@@ -33,7 +33,7 @@ export default async function ProductPage({
   const price = Number(product.price);
   const comparePrice = product.comparePrice ? Number(product.comparePrice) : null;
   const productImages = Array.isArray(product.imageUrls) ? (product.imageUrls as string[]) : [];
-  const isCustomOrder = Boolean(product.category?.isCustomOrder);
+  const isCustomOrder = tenant.enableCustomOrders && Boolean(product.category?.isCustomOrder);
 
   const headerStore = {
     name: tenant.name,
@@ -45,7 +45,7 @@ export default async function ProductPage({
   return (
     <CartProvider storeSlug={tenant.slug}>
       <div className="min-h-screen bg-slate-50 pb-24 md:pb-12">
-        <StoreHeader store={headerStore} hasCustomOrders={isCustomOrder} />
+        <StoreHeader store={headerStore} hasCustomOrders={tenant.enableCustomOrders} />
 
         <main className="mx-auto max-w-7xl px-4 py-6 sm:py-10 sm:px-6">
           <div className="grid gap-8 lg:gap-12 lg:grid-cols-12">
@@ -101,8 +101,6 @@ export default async function ProductPage({
                   }}
                   primaryColor={tenant.primaryColor}
                   storeSlug={tenant.slug}
-                  storeName={tenant.name}
-                  whatsappNumber={tenant.whatsappNumber}
                 />
                 {!isCustomOrder && (
                   <p className="mt-4 text-sm text-slate-500">

@@ -17,6 +17,7 @@ export default async function SettingsPage() {
       mpPublicKey: true,
       contactEmail: true,
       contactPhone: true,
+      enableCustomOrders: true,
       whatsappNumber: true,
       customOrderWhatsapp: true,
       document: true,
@@ -122,16 +123,25 @@ export default async function SettingsPage() {
             </div>
           </div>
 
-          <div className="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
-            <div>
-              <h3 className="font-semibold text-emerald-900">WhatsApp da Loja (Atendimento & Encomendas)</h3>
-              <p className="text-xs text-emerald-700/80 mt-0.5">
-                Número usado na vitrine para seus clientes falarem com a loja (não precisa ser o telefone pessoal do proprietário).
-              </p>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-4 rounded-xl border border-amber-200 bg-amber-50/40 p-4">
+            <label className="flex items-start justify-between gap-3 cursor-pointer">
               <div>
-                <Label htmlFor="whatsappNumber">WhatsApp Principal da Loja</Label>
+                <h3 className="font-semibold text-amber-950">Módulo de Encomendas & WhatsApp</h3>
+                <p className="text-xs text-amber-800/85 mt-0.5 leading-relaxed">
+                  Ative somente se esta loja aceita pedidos sob encomenda. Quando desativado, a loja opera 100% com compras automáticas e <strong>nenhum botão de WhatsApp</strong> é exibido na vitrine. Quando ativado, o botão de WhatsApp aparece <strong>exclusivamente na página de Encomendas</strong>.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                name="enableCustomOrders"
+                defaultChecked={Boolean(settings?.enableCustomOrders)}
+                className="mt-1 h-5 w-5 shrink-0 accent-amber-600"
+              />
+            </label>
+
+            <div className="grid gap-4 sm:grid-cols-2 border-t border-amber-200/70 pt-4">
+              <div>
+                <Label htmlFor="whatsappNumber">WhatsApp da Loja (Usado nas Encomendas)</Label>
                 <Input
                   id="whatsappNumber"
                   name="whatsappNumber"
@@ -139,19 +149,19 @@ export default async function SettingsPage() {
                   placeholder="Ex: (79) 99999-9999"
                 />
                 <p className="mt-1 text-xs text-slate-500">
-                  Exibido no botão flutuante da vitrine e no contato da loja.
+                  Exibido apenas na página de Encomendas quando o módulo acima estiver ativado.
                 </p>
               </div>
               <div>
-                <Label htmlFor="customOrderWhatsapp">WhatsApp para Encomendas (Opcional)</Label>
+                <Label htmlFor="customOrderWhatsapp">WhatsApp Específico para Encomendas (Opcional)</Label>
                 <Input
                   id="customOrderWhatsapp"
                   name="customOrderWhatsapp"
                   defaultValue={settings?.customOrderWhatsapp ?? ""}
-                  placeholder="Opcional — se vazio, usa o principal"
+                  placeholder="Opcional — se vazio, usa o WhatsApp da loja"
                 />
                 <p className="mt-1 text-xs text-slate-500">
-                  Use se quiser receber pedidos sob encomenda em um número separado.
+                  Preencha apenas se quiser direcionar encomendas para um número separado.
                 </p>
               </div>
             </div>

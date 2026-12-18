@@ -11,6 +11,11 @@ interface CustomOrderModalProps {
   onClose: () => void;
   storeSlug: string;
   primaryColor: string;
+  defaultCustomer?: {
+    name?: string | null;
+    phone?: string | null;
+  } | null;
+  onCreated?: () => void;
   product?: {
     id?: string | null;
     categoryId?: string | null;
@@ -24,10 +29,12 @@ export function CustomOrderModal({
   onClose,
   storeSlug,
   primaryColor,
+  defaultCustomer,
+  onCreated,
   product,
 }: CustomOrderModalProps) {
-  const [customerName, setCustomerName] = useState("");
-  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerName, setCustomerName] = useState(defaultCustomer?.name || "");
+  const [customerPhone, setCustomerPhone] = useState(defaultCustomer?.phone || "");
   const [productName, setProductName] = useState(product?.name || "");
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState("");
@@ -62,6 +69,7 @@ export function CustomOrderModal({
 
     setSubmitted(true);
     setSuccessUrl(res.whatsappUrl || null);
+    onCreated?.();
 
     if (res.whatsappUrl) {
       window.open(res.whatsappUrl, "_blank", "noopener,noreferrer");

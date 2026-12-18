@@ -226,6 +226,7 @@ model StoreSettings {
   shippingInfo String? @db.Text
   contactEmail String?
   contactPhone String?
+  enableCustomOrders Boolean @default(false)
   whatsappNumber String?
   customOrderWhatsapp String?
   document     String?
@@ -307,6 +308,7 @@ model Customer {
   complement   String?
   passwordHash String?
   orders       Order[]
+  customOrders CustomOrderRequest[]
   tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @default(now()) @updatedAt
@@ -433,6 +435,8 @@ model Review {
 model CustomOrderRequest {
   id             String            @id @default(cuid())
   tenantId       String
+  customerId     String?
+  customerEmail  String?
   productId      String?
   categoryId     String?
   productName    String
@@ -443,6 +447,7 @@ model CustomOrderRequest {
   whatsappTarget String?
   status         CustomOrderStatus @default(NEW)
   tenant         Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer       Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
   product        Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
   category       Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   createdAt      DateTime          @default(now())
@@ -450,4 +455,6 @@ model CustomOrderRequest {
 
   @@index([tenantId, status])
   @@index([tenantId, createdAt])
+  @@index([tenantId, customerId])
+  @@index([tenantId, customerEmail])
 }

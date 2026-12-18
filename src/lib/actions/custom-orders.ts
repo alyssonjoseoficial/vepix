@@ -1,8 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireTenantAccess } from "@/lib/tenant";
+import { getLoggedCustomer } from "@/lib/customer-auth";
 import { buildWhatsappUrl } from "@/lib/whatsapp";
 
 export type CustomOrderStatusType = "NEW" | "IN_PROGRESS" | "COMPLETED" | "CANCELED";
@@ -36,6 +37,7 @@ export async function createCustomOrderRequest(
       name: true,
       settings: {
         select: {
+          enableCustomOrders: true,
           whatsappNumber: true,
           customOrderWhatsapp: true,
           contactPhone: true,
@@ -48,6 +50,12 @@ export async function createCustomOrderRequest(
     return { error: "Loja não encontrada." };
   }
 
+  if (!tenant.settings?.enableCustomOrders) {
+    return { error: "Esta loja não está recebendo encomendas no momento." };
+  }
+
+  const loggedCustomer = await getLoggedCustomer(tenant.id);
+
   const targetPhone =
     tenant.settings?.customOrderWhatsapp?.trim() ||
     tenant.settings?.whatsappNumber?.trim() ||
@@ -57,6 +65,8 @@ export async function createCustomOrderRequest(
   const created = await prisma.customOrderRequest.create({
     data: {
       tenantId: tenant.id,
+      customerId: loggedCustomer?.id ?? null,
+      customerEmail: loggedCustomer?.email ?? null,
       productId: payload.productId || null,
       categoryId: payload.categoryId || null,
       productName,
@@ -96,12 +106,38 @@ export async function createCustomOrderRequest(
   const whatsappUrl = buildWhatsappUrl(targetPhone, messageLines.join("\n"));
 
   revalidatePath("/dashboard/custom-orders");
+  revalidatePath(`/${storeSlug}/conta`);
 
   return {
     success: true,
     requestId: created.id,
     whatsappUrl,
   };
+}
+
+export async function toggleCustomOrdersModule(enabled: boolean) {
+  const { tenant } = await requireTenantAccess();
+
+  await prisma.storeSettings.upsert({
+    where: { tenantId: tenant.id },
+    create: {
+      tenantId: tenant.id,
+      enableCustomOrders: enabled,
+    },
+    update: {
+      enableCustomOrders: enabled,
+    },
+  });
+
+  revalidatePath("/dashboard/custom-orders");
+  revalidatePath("/dashboard/settings");
+  revalidatePath("/dashboard/categories");
+  revalidatePath(`/${tenant.slug}`);
+  revalidatePath(`/${tenant.slug}/encomendas`);
+  revalidatePath(`/${tenant.slug}/conta`);
+  updateTag(`store-${tenant.slug}`);
+
+  return { success: true, enabled };
 }
 
 export async function updateCustomOrderStatus(

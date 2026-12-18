@@ -9,7 +9,6 @@ import { MegaOfferCarousel } from "@/components/store/mega-offer-carousel";
 import { CustomHeroCarousel } from "@/components/store/custom-hero-carousel";
 import { ActionableBanners } from "@/components/store/actionable-banners";
 import { InstallPwaBanner } from "@/components/pwa/install-pwa-banner";
-import { buildWhatsappUrl } from "@/lib/whatsapp";
 import {
   ShoppingBag,
   Zap,
@@ -20,7 +19,7 @@ import {
   SearchX,
   Sparkles,
   ShieldCheck,
-  MessageCircle,
+  Truck,
   ArrowRight,
   MapPin,
 } from "lucide-react";
@@ -135,7 +134,7 @@ export default async function StorePage({
   );
 
   const catalog = await getCachedStorefrontData(meta.id);
-  const hasCustomOrders = catalog.categories.some((c) => c.isCustomOrder);
+  const hasCustomOrders = meta.enableCustomOrders;
 
   const headerStore = {
     name: meta.name,
@@ -153,7 +152,10 @@ export default async function StorePage({
     : null;
 
   // Filtros
-  const allProducts = catalog.products;
+  const allProducts = catalog.products.map((p) => ({
+    ...p,
+    isCustomOrder: hasCustomOrders && p.isCustomOrder,
+  }));
   const featured = allProducts.filter((p) => p.featured);
   const megaOffers = allProducts.filter((p) => p.isMegaOffer);
 
@@ -209,10 +211,6 @@ export default async function StorePage({
   }
 
   const categoryIcons = [Tag, Star, Package, TrendingUp, Zap];
-  const storeWhatsappUrl = buildWhatsappUrl(
-    meta.whatsappNumber,
-    `Olá, ${meta.name}! Vim pela sua loja virtual.`
-  );
 
   return (
     <CartProvider storeSlug={meta.slug}>
@@ -275,12 +273,12 @@ export default async function StorePage({
                 </div>
               </div>
               <div className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-green-50 text-green-600">
-                  <MessageCircle className="h-5 w-5" />
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                  <Truck className="h-5 w-5" />
                 </div>
                 <div>
-                  <p className="text-[11px] sm:text-xs font-bold text-slate-900">Atendimento</p>
-                  <p className="hidden sm:block text-[11px] text-slate-500">Direto no WhatsApp</p>
+                  <p className="text-[11px] sm:text-xs font-bold text-slate-900">Entrega Garantida</p>
+                  <p className="hidden sm:block text-[11px] text-slate-500">Acompanhe seus pedidos</p>
                 </div>
               </div>
             </div>
@@ -344,19 +342,20 @@ export default async function StorePage({
                 </Link>
 
                 {catalog.categories.map((cat, index) => {
-                  const Icon = cat.isCustomOrder ? Sparkles : categoryIcons[index % categoryIcons.length];
+                  const isCustomCat = hasCustomOrders && cat.isCustomOrder;
+                  const Icon = isCustomCat ? Sparkles : categoryIcons[index % categoryIcons.length];
                   const isSelected = selectedCategoryId === cat.id;
                   return (
                     <Link
                       key={cat.id}
-                      href={cat.isCustomOrder ? `/${meta.slug}/encomendas` : `/${meta.slug}?categoria=${cat.id}`}
+                      href={isCustomCat ? `/${meta.slug}/encomendas` : `/${meta.slug}?categoria=${cat.id}`}
                       className="flex flex-col items-center gap-1.5 min-w-[76px] snap-start group"
                     >
                       <div
                         className={`relative flex h-12 w-12 items-center justify-center rounded-2xl transition-all group-hover:-translate-y-0.5 ${
                           isSelected
                             ? "text-white shadow-md"
-                            : cat.isCustomOrder
+                            : isCustomCat
                             ? "bg-amber-100 text-amber-700"
                             : "bg-slate-100 text-slate-600"
                         }`}
@@ -475,17 +474,6 @@ export default async function StorePage({
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-semibold">
-              {storeWhatsappUrl && (
-                <a
-                  href={storeWhatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3.5 py-1.5 text-emerald-700 hover:bg-emerald-100 transition"
-                >
-                  <MessageCircle className="h-3.5 w-3.5" />
-                  WhatsApp da Loja
-                </a>
-              )}
               {hasCustomOrders && (
                 <Link
                   href={`/${meta.slug}/encomendas`}
@@ -494,6 +482,9 @@ export default async function StorePage({
                   Encomendas
                 </Link>
               )}
+              <Link href={`/${meta.slug}/conta`} className="text-slate-600 hover:text-slate-900">
+                Minha Conta
+              </Link>
               <Link href="/login" className="text-slate-400 hover:text-slate-700">
                 Área do Lojista
               </Link>

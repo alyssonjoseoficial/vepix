@@ -153,7 +153,7 @@ export function StoreCartPage({
   return (
     <CartProvider storeSlug={slug}>
       <div className="min-h-screen bg-slate-50">
-        <StoreHeader store={store} />
+        <StoreHeader store={store} hasCustomOrders={Boolean(store?.enableCustomOrders)} />
         <CartContent slug={slug} store={store} />
       </div>
     </CartProvider>

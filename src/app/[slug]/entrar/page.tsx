@@ -38,6 +38,7 @@ export default async function CustomerLoginPage({
             primaryColor: tenant.primaryColor,
             logoUrl: tenant.logoUrl,
           }}
+          hasCustomOrders={tenant.enableCustomOrders}
         />
         <main className="mx-auto max-w-md px-4 py-10">
           <CustomerAuthCard

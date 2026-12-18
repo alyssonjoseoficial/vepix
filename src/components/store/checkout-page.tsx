@@ -32,6 +32,7 @@ interface CheckoutStoreInfo {
   primaryColor: string;
   secondaryColor?: string;
   logoUrl?: string | null;
+  enableCustomOrders?: boolean;
   settings?: {
     pixKey?: string | null;
     mpPublicKey?: string | null;
@@ -704,7 +705,7 @@ export function StoreCheckoutPage({
   return (
     <CartProvider storeSlug={slug}>
       <div className="min-h-screen bg-slate-50">
-        <StoreHeader store={store} />
+        <StoreHeader store={store} hasCustomOrders={Boolean(store.enableCustomOrders)} />
         <CheckoutForm
           slug={slug}
           pixKey={pixKey}

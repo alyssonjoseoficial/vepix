@@ -3,8 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { MessageCircle, Sparkles, ArrowLeft, ShoppingBag } from "lucide-react";
+import { MessageCircle, Sparkles, ArrowLeft, ShoppingBag, PlusCircle } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
+import { buildWhatsappUrl } from "@/lib/whatsapp";
 import { CustomOrderModal } from "./custom-order-modal";
 
 interface CustomOrderProduct {
@@ -22,14 +23,23 @@ export function CustomOrdersCatalogClient({
   storeName,
   primaryColor,
   products,
+  customOrderWhatsapp,
+  loggedCustomer,
 }: {
   storeSlug: string;
   storeName: string;
   primaryColor: string;
   products: CustomOrderProduct[];
+  customOrderWhatsapp?: string | null;
+  loggedCustomer?: { name?: string | null; phone?: string | null } | null;
 }) {
   const [selectedProduct, setSelectedProduct] = useState<CustomOrderProduct | null>(null);
   const [isFreeformOpen, setIsFreeformOpen] = useState(false);
+
+  const directWhatsappUrl = buildWhatsappUrl(
+    customOrderWhatsapp,
+    `Olá, ${storeName}! Gostaria de tirar uma dúvida ou combinar uma encomenda.`
+  );
 
   return (
     <main className="mx-auto max-w-7xl px-3 sm:px-6 py-6 sm:py-10 space-y-8">
@@ -39,46 +49,73 @@ export function CustomOrdersCatalogClient({
         style={{ background: `linear-gradient(135deg, ${primaryColor}, #0f172a)` }}
       >
         <div className="relative z-10 max-w-2xl space-y-3">
-          <Link
-            href={`/${storeSlug}`}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white hover:bg-white/25 transition"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Voltar para a vitrine
-          </Link>
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 border border-amber-300/30 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-200 ml-2">
-            <Sparkles className="h-3.5 w-3.5" />
-            Ambiente de Encomendas
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/${storeSlug}`}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white hover:bg-white/25 transition"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Voltar para a vitrine
+            </Link>
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 border border-amber-300/30 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-200">
+              <Sparkles className="h-3.5 w-3.5" />
+              Ambiente de Encomendas
+            </div>
           </div>
+
           <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
             Faça sua encomenda sob medida na {storeName}
           </h1>
           <p className="text-sm sm:text-base text-white/85">
-            Escolha um dos itens sob encomenda abaixo ou solicite um pedido personalizado. Seu pedido é registrado e enviado direto para o nosso WhatsApp!
+            Escolha um dos itens sob encomenda abaixo ou solicite algo específico do jeito que você precisa. O pedido fica registrado e vai direto para o WhatsApp de encomendas!
           </p>
-          <div className="pt-2">
+
+          <div className="flex flex-wrap items-center gap-3 pt-2">
             <button
               type="button"
               onClick={() => setIsFreeformOpen(true)}
-              className="inline-flex items-center gap-2 rounded-full bg-[#25d366] px-5 py-3 text-sm font-bold text-white shadow-lg hover:bg-[#1fb857] transition"
+              className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-extrabold text-slate-900 shadow-lg hover:bg-slate-100 transition"
             >
-              <MessageCircle className="h-5 w-5" />
-              Fazer Encomenda Personalizada
+              <PlusCircle className="h-5 w-5" style={{ color: primaryColor }} />
+              Encomendar Algo Específico
             </button>
+
+            {directWhatsappUrl && (
+              <a
+                href={directWhatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full bg-[#25d366] px-5 py-3 text-sm font-bold text-white shadow-lg hover:bg-[#1fb857] transition"
+              >
+                <MessageCircle className="h-5 w-5" />
+                WhatsApp de Encomendas
+              </a>
+            )}
           </div>
         </div>
       </section>
 
       {/* Grade de produtos sob encomenda */}
       {products.length === 0 ? (
-        <div className="rounded-2xl bg-white border border-slate-200 p-12 text-center shadow-sm">
-          <ShoppingBag className="mx-auto h-12 w-12 text-slate-300 mb-3" />
+        <div className="rounded-2xl bg-white border border-slate-200 p-10 sm:p-12 text-center shadow-sm space-y-3">
+          <ShoppingBag className="mx-auto h-12 w-12 text-slate-300" />
           <h2 className="text-lg font-bold text-slate-800">
-            Nenhum item específico cadastrado em encomendas ainda
+            Quer encomendar algo personalizado?
           </h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Você ainda pode enviar uma solicitação personalizada pelo botão acima!
+          <p className="text-sm text-slate-500 max-w-md mx-auto">
+            Clique abaixo para descrever exatamente o produto, medidas, cores ou detalhes da sua encomenda.
           </p>
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={() => setIsFreeformOpen(true)}
+              className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white shadow-md transition hover:opacity-90"
+              style={{ backgroundColor: primaryColor }}
+            >
+              <PlusCircle className="h-4 w-4" />
+              Solicitar Encomenda Específica
+            </button>
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
@@ -156,6 +193,7 @@ export function CustomOrdersCatalogClient({
           onClose={() => setSelectedProduct(null)}
           storeSlug={storeSlug}
           primaryColor={primaryColor}
+          defaultCustomer={loggedCustomer}
           product={{
             id: selectedProduct.id,
             categoryId: selectedProduct.categoryId,
@@ -171,6 +209,7 @@ export function CustomOrdersCatalogClient({
           onClose={() => setIsFreeformOpen(false)}
           storeSlug={storeSlug}
           primaryColor={primaryColor}
+          defaultCustomer={loggedCustomer}
         />
       )}
     </main>

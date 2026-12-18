@@ -276,6 +276,7 @@ export async function updateTenantAsAdmin(tenantId: string, formData: FormData) 
   const address = String(formData.get("address") ?? "").trim();
   const contactEmail = String(formData.get("contactEmail") ?? "").trim();
   const contactPhone = String(formData.get("contactPhone") ?? "").trim();
+  const enableCustomOrders = formData.get("enableCustomOrders") === "on";
   const whatsappNumber = String(formData.get("whatsappNumber") ?? "").trim() || null;
   const customOrderWhatsapp = String(formData.get("customOrderWhatsapp") ?? "").trim() || null;
 
@@ -310,6 +311,7 @@ export async function updateTenantAsAdmin(tenantId: string, formData: FormData) 
             address,
             contactEmail,
             contactPhone,
+            enableCustomOrders,
             whatsappNumber,
             customOrderWhatsapp,
           },
@@ -318,6 +320,7 @@ export async function updateTenantAsAdmin(tenantId: string, formData: FormData) 
             address,
             contactEmail,
             contactPhone,
+            enableCustomOrders,
             whatsappNumber,
             customOrderWhatsapp,
           },

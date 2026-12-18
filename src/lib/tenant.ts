@@ -143,6 +143,7 @@ export const getStorefrontTenantMeta = cache(async (slug: string) => {
             },
             settings: {
               select: {
+                enableCustomOrders: true,
                 whatsappNumber: true,
                 customOrderWhatsapp: true,
                 contactPhone: true,
@@ -163,6 +164,7 @@ export const getStorefrontTenantMeta = cache(async (slug: string) => {
         logoUrl: media.logoUrl,
         banner1ImageUrl: media.banner1ImageUrl,
         banner2ImageUrl: media.banner2ImageUrl,
+        enableCustomOrders: Boolean(tenant.settings?.enableCustomOrders),
         whatsappNumber:
           tenant.settings?.whatsappNumber || tenant.settings?.contactPhone || null,
         customOrderWhatsapp:

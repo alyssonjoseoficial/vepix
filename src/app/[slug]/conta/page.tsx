@@ -22,27 +22,47 @@ export default async function CustomerAccountPage({
     redirect(`/${slug}/entrar?next=/${slug}/conta`);
   }
 
-  const orders = await prisma.order.findMany({
-    where: {
-      tenantId: tenant.id,
-      OR: [{ customerId: customer.id }, { customerEmail: customer.email }],
-    },
-    orderBy: { createdAt: "desc" },
-    take: 30,
-    select: {
-      id: true,
-      status: true,
-      total: true,
-      paymentMethod: true,
-      trackingCode: true,
-      createdAt: true,
-      items: {
-        select: { productName: true },
-        take: 1,
+  const [orders, customOrders] = await Promise.all([
+    prisma.order.findMany({
+      where: {
+        tenantId: tenant.id,
+        OR: [{ customerId: customer.id }, { customerEmail: customer.email }],
       },
-      _count: { select: { items: true } },
-    },
-  });
+      orderBy: { createdAt: "desc" },
+      take: 30,
+      select: {
+        id: true,
+        status: true,
+        total: true,
+        paymentMethod: true,
+        trackingCode: true,
+        createdAt: true,
+        items: {
+          select: { productName: true },
+          take: 1,
+        },
+        _count: { select: { items: true } },
+      },
+    }),
+    tenant.enableCustomOrders
+      ? prisma.customOrderRequest.findMany({
+          where: {
+            tenantId: tenant.id,
+            OR: [{ customerId: customer.id }, { customerEmail: customer.email }],
+          },
+          orderBy: { createdAt: "desc" },
+          take: 30,
+          select: {
+            id: true,
+            productName: true,
+            quantity: true,
+            notes: true,
+            status: true,
+            createdAt: true,
+          },
+        })
+      : Promise.resolve([]),
+  ]);
 
   return (
     <CartProvider storeSlug={tenant.slug}>
@@ -54,10 +74,12 @@ export default async function CustomerAccountPage({
             primaryColor: tenant.primaryColor,
             logoUrl: tenant.logoUrl,
           }}
+          hasCustomOrders={tenant.enableCustomOrders}
         />
         <CustomerAccountClient
           storeSlug={tenant.slug}
           primaryColor={tenant.primaryColor}
+          enableCustomOrders={tenant.enableCustomOrders}
           customer={customer}
           orders={orders.map((o) => ({
             id: o.id,
@@ -68,6 +90,14 @@ export default async function CustomerAccountPage({
             createdAt: o.createdAt.toISOString(),
             itemsCount: o._count.items,
             firstItemName: o.items[0]?.productName ?? null,
+          }))}
+          customOrders={customOrders.map((co) => ({
+            id: co.id,
+            productName: co.productName,
+            quantity: co.quantity,
+            notes: co.notes,
+            status: co.status,
+            createdAt: co.createdAt.toISOString(),
           }))}
         />
       </div>

@@ -37,6 +37,7 @@ export default async function CheckoutPage({
     primaryColor: tenant.primaryColor,
     secondaryColor: tenant.secondaryColor,
     logoUrl: tenant.logoUrl,
+    enableCustomOrders: tenant.enableCustomOrders,
     settings: settings
       ? {
           pixKey: settings.pixKey,

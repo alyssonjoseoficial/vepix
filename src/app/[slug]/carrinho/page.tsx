@@ -26,6 +26,7 @@ export default async function CartPage({
     primaryColor: tenant.primaryColor,
     secondaryColor: tenant.secondaryColor,
     logoUrl: tenant.logoUrl,
+    enableCustomOrders: tenant.enableCustomOrders,
     settings: settings
       ? {
           freeShippingMinAmount: settings.freeShippingMinAmount

@@ -8,16 +8,23 @@ import { CategoryListItem } from "@/components/dashboard/category-list-item";
 
 export default async function CategoriesPage() {
   const { tenant } = await requireTenantAccess();
-  const categories = await prisma.category.findMany({
-    where: { tenantId: tenant.id },
-    orderBy: { name: "asc" },
-    select: {
-      id: true,
-      name: true,
-      isCustomOrder: true,
-      _count: { select: { products: true } },
-    },
-  });
+  const [categories, settings] = await Promise.all([
+    prisma.category.findMany({
+      where: { tenantId: tenant.id },
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        isCustomOrder: true,
+        _count: { select: { products: true } },
+      },
+    }),
+    prisma.storeSettings.findUnique({
+      where: { tenantId: tenant.id },
+      select: { enableCustomOrders: true },
+    }),
+  ]);
+  const customOrdersEnabled = Boolean(settings?.enableCustomOrders);
 
   return (
     <div className="grid gap-6 xl:grid-cols-[380px_1fr]">
@@ -34,7 +41,12 @@ export default async function CategoriesPage() {
                 Pedidos Sob Encomenda (WhatsApp)
               </div>
               <p className="text-xs text-amber-800/80">
-                Produtos desta categoria aparecerão no ambiente de Encomendas e serão solicitados direto pelo WhatsApp da loja.
+                Produtos desta categoria aparecerão no ambiente de Encomendas e serão solicitados pelo WhatsApp de encomendas.
+                {!customOrdersEnabled && (
+                  <span className="block mt-1 font-semibold text-amber-950">
+                    Obs.: o módulo de Encomendas está desativado — ative em Configurações ou Encomendas para exibir na loja.
+                  </span>
+                )}
               </p>
             </div>
             <input

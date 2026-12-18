@@ -59,6 +59,7 @@ interface TenantDetailData {
     address: string | null;
     contactEmail: string | null;
     contactPhone: string | null;
+    enableCustomOrders?: boolean;
     whatsappNumber: string | null;
     customOrderWhatsapp: string | null;
   } | null;
@@ -281,9 +282,26 @@ export function TenantManagementPanel({
                 </div>
               </div>
 
+              <label className="flex items-start justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 cursor-pointer">
+                <div>
+                  <span className="text-sm font-semibold text-amber-950">
+                    Módulo de Encomendas Ativo nesta Loja
+                  </span>
+                  <p className="text-xs text-amber-800/85 mt-0.5">
+                    Habilita a página de Encomendas, encomendas específicas na Minha Conta e o botão de WhatsApp exclusivo na página de Encomendas.
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  name="enableCustomOrders"
+                  defaultChecked={Boolean(tenant.settings?.enableCustomOrders)}
+                  className="mt-1 h-5 w-5 shrink-0 accent-amber-600"
+                />
+              </label>
+
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="admin-wa">WhatsApp Principal da Loja</Label>
+                  <Label htmlFor="admin-wa">WhatsApp da Loja (Para Encomendas)</Label>
                   <Input
                     id="admin-wa"
                     name="whatsappNumber"
@@ -292,7 +310,7 @@ export function TenantManagementPanel({
                   />
                 </div>
                 <div>
-                  <Label htmlFor="admin-wa-co">WhatsApp de Encomendas (Opcional)</Label>
+                  <Label htmlFor="admin-wa-co">WhatsApp Específico de Encomendas (Opcional)</Label>
                   <Input
                     id="admin-wa-co"
                     name="customOrderWhatsapp"
